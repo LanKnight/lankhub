@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 import { useToast } from "@/components/ui/Toast"
 import { bindSong, type ApiSongItem } from "@/lib/music-bind-client"
+import BatchActionBar from "./BatchActionBar"
 import BindDialog from "./BindDialog"
 import MatchPanel from "./MatchPanel"
 import SongCover from "./SongCover"
@@ -53,6 +54,16 @@ export default function SongManager({ initialSongs }: { initialSongs: AdminSong[
 
   /** 正在刷新歌词的歌（只用于按钮禁用与文案） */
   const [refreshingLyricId, setRefreshingLyricId] = useState<number | null>(null)
+
+  /** 批量操作选中的歌曲 id */
+  const [selected, setSelected] = useState<number[]>([])
+  const toggleSelect = (id: number) =>
+    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  const toggleGroup = (ids: number[]) =>
+    setSelected((prev) => {
+      const allSelected = ids.every((id) => prev.includes(id))
+      return allSelected ? prev.filter((id) => !ids.includes(id)) : [...new Set([...prev, ...ids])]
+    })
 
   // 批量自动匹配
   const [matching, setMatching] = useState(false)
@@ -598,6 +609,36 @@ export default function SongManager({ initialSongs }: { initialSongs: AdminSong[
       />
 
 
+      {/* 批量操作条：只在有选中时出现 */}
+      {selected.length > 0 && (
+        <BatchActionBar
+          selected={selected}
+          songs={songs}
+          onClear={() => setSelected([])}
+          onApplied={(action) => {
+            // 就地更新，避免为批量操作再开一个"拉全量"的接口
+            setSongs((prev) => {
+              if (action === "delete") return prev.filter((song) => !selected.includes(song.id))
+              if (action === "unbind") {
+                return prev.map((song) =>
+                  selected.includes(song.id)
+                    ? { ...song, apiId: null, picId: null, coverUrl: null }
+                    : song
+                )
+              }
+              if (action === "favorite" || action === "unfavorite") {
+                const value = action === "favorite"
+                return prev.map((song) =>
+                  selected.includes(song.id) ? { ...song, favorite: value } : song
+                )
+              }
+              return prev
+            })
+            setSelected([])
+          }}
+        />
+      )}
+
       {/* 已有歌单 */}
       <div className="space-y-4">
         {grouped.length === 0 ? (
@@ -608,7 +649,16 @@ export default function SongManager({ initialSongs }: { initialSongs: AdminSong[
           grouped.map(([artist, list]) => (
             <div key={artist} className="bg-white rounded-xl border border-gray-100 overflow-hidden">
               <div className="px-5 py-3 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
-                <span className="text-sm font-semibold text-gray-800">{artist}</span>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={list.every((song) => selected.includes(song.id))}
+                    onChange={() => toggleGroup(list.map((song) => song.id))}
+                    className="h-3.5 w-3.5 accent-gray-900"
+                    aria-label={`全选「${artist}」的 ${list.length} 首`}
+                  />
+                  <span className="text-sm font-semibold text-gray-800">{artist}</span>
+                </label>
                 <span className="text-xs text-gray-400">{list.length} 首</span>
               </div>
               <ul className="divide-y divide-gray-100">
@@ -646,6 +696,14 @@ export default function SongManager({ initialSongs }: { initialSongs: AdminSong[
                     </li>
                   ) : (
                     <li key={song.id} className="px-5 py-2.5 flex items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(song.id)}
+                        onChange={() => toggleSelect(song.id)}
+                        className="h-3.5 w-3.5 shrink-0 accent-gray-900"
+                        aria-label={`选择「${song.title}」`}
+                      />
+
                       <button
                         type="button"
                         onClick={() => patchSong(song.id, { favorite: !song.favorite })}
