@@ -168,7 +168,7 @@ export default function EditorToolbar({
         <ToolButton
           title="代码块"
           active={editor.isActive("codeBlock")}
-          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+          onClick={() => toggleCodeBlockMerged(editor)}
         >
           <SquareCode size={16} />
         </ToolButton>
