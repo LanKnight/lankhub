@@ -79,8 +79,7 @@ export async function resolvePlayUrl(
     if (hit && hit.expiresAt > Date.now()) return hit.result
   }
 
-  const source = song.source === "tencent" ? "tencent" : "netease"
-  const order = PLAY_ORDER[source]
+  const order = PLAY_ORDER.netease
 
   let anyErrored = false
   let probedAny = false

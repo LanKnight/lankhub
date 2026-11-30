@@ -172,7 +172,7 @@ export default function SongManager({ initialSongs }: { initialSongs: AdminSong[
   /**
    * 刷新一首歌的歌词（含译文）。
    *
-   * 为什么需要手动入口：歌词是绑定时抓的，那一刻可能失败（例如 QQ 源不给歌词 id，
+   * 为什么需要手动入口：歌词是绑定时抓的，那一刻可能失败（源暂时不可用/没有歌词），
    * 回网易云搜也没搜到）。播放不受影响，所以不该让它阻断绑定；但作者需要能补一次。
    */
   async function handleRefreshLyric(song: AdminSong) {
@@ -725,7 +725,7 @@ export default function SongManager({ initialSongs }: { initialSongs: AdminSong[
                       {/* 绑定状态徽标：已绑定（带音源）/ 无原版 / 待绑定 */}
                       {song.apiId ? (
                         <span className="shrink-0 rounded bg-green-50 px-1.5 py-0.5 text-[10px] text-green-600">
-                          {song.source === "tencent" ? "已绑定 · QQ" : "已绑定 · 网易云"}
+                          已绑定
                         </span>
                       ) : song.matchStatus === "nomatch" ? (
                         <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500">

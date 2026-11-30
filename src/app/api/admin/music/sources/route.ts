@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null)
   const provider = body?.provider as ProviderId | undefined
-  if (!provider || !["gd", "tang", "meting"].includes(provider)) {
+  if (!provider || !["gd", "meting"].includes(provider)) {
     return NextResponse.json({ error: "未知的音源" }, { status: 400 })
   }
 

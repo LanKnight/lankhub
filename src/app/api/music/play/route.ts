@@ -133,7 +133,7 @@ export async function GET(req: NextRequest) {
   }
 
   /*
-   * 交给多源解析：GD（网易云）→ Meting → QQ 音乐，逐个候选探活。
+   * 交给多源解析：GD（网易云）→ Meting，逐个候选探活。
    * 哪个源服务了这首歌会写进日志，方便排查"某首歌突然放不出"。
    */
   const result = await resolvePlayUrl(

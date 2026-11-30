@@ -4,17 +4,17 @@
  * 这里只放"跨源通用"的概念，不放任何具体接口的细节 —— 具体接口在 providers/ 下。
  *
  * 两套 id 别混：
- *  - `SourceId`：**数据层**的音源，落在 `Song.source` 上（netease / tencent）
- *  - `ProviderId`：**传输层**实际调用的接口（gd / tang / meting）
- * 一首 netease 的歌，播放时可能先问 gd、失败再问 meting、最后按歌名问 tang；
+ *  - `SourceId`：**数据层**的音源，落在 `Song.source` 上（现在只有 netease）
+ *  - `ProviderId`：**传输层**实际调用的接口（gd / meting）
+ * 一首歌播放时先问 gd、失败再退到 meting；
  * 所以"歌属于哪个源"与"这次是谁服务的"不是一回事。
  */
 
-/** 数据层音源（Song.source 的值域） */
-export type SourceId = "netease" | "tencent"
+/** 数据层音源（Song.source 的值域）—— 现在只有网易云 */
+export type SourceId = "netease"
 
 /** 传输层接口实现 */
-export type ProviderId = "gd" | "tang" | "meting"
+export type ProviderId = "gd" | "meting"
 
 /** 一个接口能做什么。编排层只按能力挑选，不写 `if (provider === "gd")` */
 export type Capability = "search" | "playUrl" | "cover" | "lyric"
@@ -61,7 +61,7 @@ export interface Track {
 /** 一个可播放候选（还没探活） */
 export interface PlayCandidate {
   url: string
-  /** 音质描述，如 gd-999 / tang-sq / meting-default */
+  /** 音质描述，如 gd-999 / meting */
   quality: string
 }
 

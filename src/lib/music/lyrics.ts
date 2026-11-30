@@ -1,5 +1,3 @@
-import { searchSongs } from "@/lib/music-api"
-
 import { PROVIDERS, SOURCE_LIST } from "./registry"
 import type { ApiResult, FetchedLyrics, ProviderId, ResolvableSongLike, SourceId, Track } from "./types"
 
@@ -10,7 +8,7 @@ import type { ApiResult, FetchedLyrics, ProviderId, ResolvableSongLike, SourceId
  * 现在只有这一处规则，**先本源，再兜底**：
  *
  *  - 网易云的歌：GD（自己带 tlyric 译文）→ Meting（纯 LRC，无译文）
- *  - QQ 源的歌：Tang（详情里的 song_lyric）→ 网易云按歌名严格匹配 → 无
+ *  - 之前还有 QQ 源（Tang），该源已移除，见 docs/music/music-plan.md 第十一节
  *
  * 关键实测（2026-11-23 验的，别再被"要先搜一次拿 lyric_id"误导）：
  * 网易云的**曲目 id 本身就是歌词 id**，直接拿去查歌词即可；
@@ -20,7 +18,6 @@ import type { ApiResult, FetchedLyrics, ProviderId, ResolvableSongLike, SourceId
 /** 每首歌的歌词尝试顺序 */
 export const LYRIC_ORDER: Record<SourceId, ProviderId[]> = {
   netease: ["gd", "meting"],
-  tencent: ["tang", "gd"],
 }
 
 const debugEnabled = process.env.MUSIC_DEBUG === "1"
@@ -28,29 +25,12 @@ const dbg = (...args: unknown[]) => {
   if (debugEnabled) console.info("[music-lyrics]", ...args)
 }
 
-/**
- * QQ 源的兜底：按「歌名 + 歌手」严格匹配网易云的某条结果，拿它的曲目 id 当歌词 id。
- * 只给 QQ 源的歌用 —— 它们没有网易云 id，只能搜。
- */
-async function findNeteaseTrackBySearch(title: string, artist: string): Promise<Track | null> {
-  const searched = await searchSongs(title, artist)
-  if (!searched.ok) return null
-
-  const artistKey = artist.toLowerCase().replace(/\s+/g, "")
-  const hit = searched.data.find((item) => {
-    const singer = item.artist.toLowerCase().replace(/\s+/g, "")
-    return item.title.trim() === title.trim() && singer.includes(artistKey)
-  })
-  if (!hit) return null
-  return { apiId: hit.apiId, title: hit.title, artist: hit.artist, lyricId: hit.lyricId ?? hit.apiId }
-}
-
 export async function fetchLyrics(
   song: Pick<ResolvableSongLike, "title" | "artist" | "apiId" | "source">,
   /** 已知的网易云歌词 id（历史数据里有），没有就用 track id */
   options: { lyricId?: string | null } = {}
 ): Promise<ApiResult<FetchedLyrics>> {
-  const source: SourceId = song.source === "tencent" ? "tencent" : "netease"
+  const source: SourceId = "netease"
   const reasons: string[] = []
 
   for (const providerId of LYRIC_ORDER[source]) {
@@ -63,15 +43,6 @@ export async function fetchLyrics(
       artist: song.artist,
       // 网易云：曲目 id 就是歌词 id，不用多搜一次
       lyricId: options.lyricId ?? song.apiId,
-    }
-
-    // QQ 源的歌没有网易云 id，兜底时按歌名严格匹配一次
-    if (providerId === "gd" && source === "tencent") {
-      track = await findNeteaseTrackBySearch(song.title, song.artist)
-      if (!track) {
-        reasons.push("网易云也没有这首歌的歌词")
-        continue
-      }
     }
 
     if (!track) continue

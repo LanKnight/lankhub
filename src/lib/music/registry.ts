@@ -1,7 +1,6 @@
 import { createBudget } from "./budget"
 import { gdProvider } from "./providers/gd"
 import { metingProvider } from "./providers/meting"
-import { tangProvider } from "./providers/tang"
 import { MEDIA_HOSTS, MUSIC_SOURCES, SOURCE_IDS as SOURCE_ID_LIST, sourceLabel } from "./sources"
 import type { Capability, MusicProvider, ProviderId, SourceId } from "./types"
 
@@ -20,30 +19,24 @@ import type { Capability, MusicProvider, ProviderId, SourceId } from "./types"
 
 export const PROVIDERS: Record<ProviderId, MusicProvider> = {
   gd: gdProvider,
-  tang: tangProvider,
   meting: metingProvider,
 }
 
 /** 后台/文档里展示的顺序 */
-export const SOURCE_LIST: MusicProvider[] = [gdProvider, tangProvider, metingProvider]
+export const SOURCE_LIST: MusicProvider[] = [gdProvider, metingProvider]
 
 /** 数据层音源（Song.source 的值域）与展示名 —— 统一来自 sources.ts */
 export const SOURCE_IDS: SourceId[] = SOURCE_ID_LIST
 
 export const SOURCE_LABELS: Record<SourceId, string> = {
   netease: sourceLabel("netease"),
-  tencent: sourceLabel("tencent"),
 }
 
 /**
- * 播放时的尝试顺序（见下方注释：Tang 已退为备用）。歌词的顺序另见 lyrics.ts。
+ * 播放时的尝试顺序。歌词的顺序另见 lyrics.ts。
  */
 export const PLAY_ORDER: Record<SourceId, ProviderId[]> = {
-  // Tang 实测不稳（多次整段超时），站长要求它退出网易云主力链，只作备用。
-  // 网易云的歌本来也不该按歌名去 QQ 碰运气（容易落到翻唱）。
   netease: ["gd", "meting"],
-  // QQ 源的歌只有 Tang 能放（Meting 按网易云 id 取流，拿不到这些原版）
-  tencent: ["tang"],
 }
 
 /** 后台搜索用的源（由 sources.ts 派生，加源只改那一处） */
@@ -60,7 +53,6 @@ export const PROVIDER_MEDIA_HOSTS: string[] = [...new Set(SOURCE_LIST.flatMap((p
 /** 每个源一个限流闸门（进程内） */
 export const BUDGETS: Record<ProviderId, ReturnType<typeof createBudget>> = {
   gd: createBudget(gdProvider.budget),
-  tang: createBudget(tangProvider.budget),
   meting: createBudget(metingProvider.budget),
 }
 
@@ -76,5 +68,6 @@ export function providersWith(capability: Capability): MusicProvider[] {
 
 /** 数据层 → 该源的"本源"接口 */
 export function primaryProviderOf(source: SourceId): ProviderId {
-  return source === "tencent" ? "tang" : "gd"
+  void source
+  return "gd"
 }

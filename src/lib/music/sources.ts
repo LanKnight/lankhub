@@ -9,21 +9,20 @@
  * 所以它必须零依赖。
  */
 
-export type SourceId = "netease" | "tencent"
+export type SourceId = "netease"
 
 export interface SourceInfo {
   /** 数据层的值，落在 Song.source 上 */
   id: SourceId
   label: string
   /** 这个源的本源接口（播放与歌词优先问它） */
-  provider: "gd" | "tang" | "meting"
+  provider: "gd" | "meting"
   /** 能不能在后台按关键词搜索并绑定 */
   searchable: boolean
 }
 
 export const MUSIC_SOURCES: SourceInfo[] = [
   { id: "netease", label: "网易云", provider: "gd", searchable: true },
-  { id: "tencent", label: "QQ音乐", provider: "tang", searchable: true },
 ]
 
 export const SOURCE_IDS: SourceId[] = MUSIC_SOURCES.map((item) => item.id)
@@ -43,15 +42,10 @@ export const MEDIA_HOSTS = {
   media: [
     "https://*.music.126.net", // 网易云（GD 取到的直链）
     "https://api.injahow.cn", // Meting 公共实例（直接回流）
-    "https://*.stream.qqmusic.qq.com", // QQ 音乐（Tang 取到的直链）
   ],
   /** 封面等图片允许的域名 */
-  image: [
-    "https://*.music.126.net",
-    "https://y.gtimg.cn", // QQ 音乐封面
-  ],
+  image: ["https://*.music.126.net"],
 } as const
 
 /** 免责/说明里要写清的来源，避免文案与代码不一致 */
-export const SOURCE_DISCLAIMER =
-  "网易云经 GD音乐台、QQ 音乐经 Tang、Meting 公共实例备用"
+export const SOURCE_DISCLAIMER = "网易云经 GD音乐台、Meting 公共实例备用"

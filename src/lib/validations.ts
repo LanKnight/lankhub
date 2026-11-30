@@ -196,8 +196,7 @@ export const SongBindItemSchema = z.object({
   songId: z.number().int().positive(),
   apiId: z.string().trim().min(1, "缺少播放 ID").max(200),
   /*
-   * 音源。默认 netease（GD 的网易云），tencent（QQ 音乐）用于补网易云没有的版本
-   * （例如周杰伦原版）。两者的 apiId 含义不同：netease 是曲目 id，tencent 是 song_mid。
+   * 音源。目前只有 netease；保留这个字段是为了以后接别的源时不改接口形状。
    */
   source: z.enum(SOURCE_IDS as [SourceId, ...SourceId[]]).optional(),
   picId: z.string().trim().max(200).optional().nullable(),

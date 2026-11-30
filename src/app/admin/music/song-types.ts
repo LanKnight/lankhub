@@ -13,7 +13,7 @@ export interface AdminSong {
   artist: string
   favorite: boolean
   apiId: string | null
-  /** 音源：netease（网易云经 GD）或 tencent（QQ 音乐）。界面新建的临时行可能没有 */
+  /** 音源（目前只有 netease）。界面新建的临时行可能没有这个字段 */
   source?: string | null
   matchStatus: string | null
   coverUrl: string | null

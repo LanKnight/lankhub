@@ -19,7 +19,7 @@
 import { SOURCE_DISCLAIMER } from "@/lib/music/sources"
 
 /** 公告版本：改动它会让大家重新看到一次公告（建议用日期） */
-export const ANNOUNCEMENT_VERSION = "2026-11-22"
+export const ANNOUNCEMENT_VERSION = "2026-11-30"
 
 /** localStorage 的键：只存"看过的版本号"一个字符串 */
 export const ANNOUNCEMENT_STORAGE_KEY = "lankhub.announcement.seen"
@@ -45,7 +45,7 @@ export interface Announcement {
 
 export const ANNOUNCEMENT: Announcement = {
   version: ANNOUNCEMENT_VERSION,
-  updatedAt: "2026-11-22",
+  updatedAt: "2026-11-30",
   title: "欢迎来到 lankHub",
   lead: "这是一个人的长期笔记：记录成长，也分享技术与生活。站点有较大改动时，这里会更新一次。",
   sections: [
@@ -55,14 +55,14 @@ export const ANNOUNCEMENT: Announcement = {
     },
     {
       title: "免责说明",
-      body: `文章均为个人观点与原创记录，引用会注明来源；音乐试听数据来自三条第三方免费线路（${SOURCE_DISCLAIMER}），一个取不到会换下一个。本站不存储、不制作、不传播音频文件，版权归原始版权方所有。若认为某处内容侵权，请用下方邮箱联系，核实后立即处理。`,
+      body: `文章均为个人观点与原创记录，引用会注明来源；音乐试听数据来自第三方免费线路（${SOURCE_DISCLAIMER}），一个取不到会换下一个。本站不存储、不制作、不传播音频文件，版权归原始版权方所有。若认为某处内容侵权，请用下方邮箱联系，核实后立即处理。`,
       link: { href: "/disclaimer", label: "阅读完整免责声明" },
     },
     {
       title: "最近更新",
       // 最多两条，直接写内容，不加「本次/上次」前缀（规则见文件顶部注释）
       list: [
-        "清弦补上了周杰伦的原版：网易云没有版权的那 11 首改用 QQ 音乐源，全部是无损音质",
+        "清弦支持了批量整理：可以一次选中多首删除、解绑、设推荐或刷新歌词",
         "播放不容易断了：三个音源在后台自动轮换，一个取不到地址就换下一个；外语歌的歌词现在能显示中文译文（点歌词面板右上角的「译」）",
       ],
     },

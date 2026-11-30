@@ -9,7 +9,6 @@ import {
   type ApiSong,
 } from "@/lib/music-api"
 import { fetchLyrics } from "@/lib/music/lyrics"
-import { getQqPlayUrls } from "@/lib/music-qq"
 import { SongBindSchema } from "@/lib/validations"
 
 /**
@@ -73,8 +72,6 @@ export async function POST(req: NextRequest) {
       continue
     }
 
-    const isTencent = item.source === "tencent"
-
     /*
      * 校验提交上来的版本确实来自当前搜索结果。
      *
@@ -84,60 +81,33 @@ export async function POST(req: NextRequest) {
      *
      * 反过来说，合法的入口（搜索添加、单首绑定）提交的 apiId 本来就来自
      * 刚刚那次搜索，所以在结果里一定能找到，不会误伤。
-     *
-     * QQ 源不走这段：它的 apiId 是 song_mid，在网易云的搜索结果里当然找不到，
-     * 改用「取 QQ 详情能拿到播放地址」来验证（见下面的分支）。
      */
-    if (!isTencent) {
-      const cacheKey = `${song.title}\u0000${song.artist}`
-      let candidates = candidateCache.get(cacheKey)
-      if (!candidates) {
-        const searched = await searchSongs(song.title, song.artist)
-        candidates = searched.ok ? searched.data : []
-        candidateCache.set(cacheKey, candidates)
-      }
-      if (!candidates.some((c) => c.apiId === item.apiId)) {
-        failed.push({
-          songId: item.songId,
-          error: "这个版本已不在当前搜索结果里（可能已下架，或歌名歌手被改过），请重新搜索",
-        })
-        continue
-      }
+    const cacheKey = `${song.title}\u0000${song.artist}`
+    let candidates = candidateCache.get(cacheKey)
+    if (!candidates) {
+      const searched = await searchSongs(song.title, song.artist)
+      candidates = searched.ok ? searched.data : []
+      candidateCache.set(cacheKey, candidates)
     }
-
-    /*
-     * 「校验 apiId 确实属于这首歌」在 QQ 源上换个做法：
-     * 网易云那边是搜一遍看结果里有没有这个 id；QQ 这边直接取详情，
-     * 取得到且有播放地址才算通过（顺带拿到封面）。
-     */
-    let qqCoverUrl: string | null = null
-    if (isTencent) {
-      const detail = await getQqPlayUrls(item.apiId, song.title)
-      if (!detail.ok) {
-        failed.push({
-          songId: item.songId,
-          error:
-            detail.errorKind === "not_found"
-              ? "QQ 音乐上找不到这首歌的播放地址"
-              : `QQ 音乐接口暂时不可用：${detail.error}`,
-        })
-        continue
-      }
-      qqCoverUrl = detail.data.coverUrl
+    if (!candidates.some((c) => c.apiId === item.apiId)) {
+      failed.push({
+        songId: item.songId,
+        error: "这个版本已不在当前搜索结果里（可能已下架，或歌名歌手被改过），请重新搜索",
+      })
+      continue
     }
 
     // 封面与歌词各自独立失败，互不影响
-    let coverUrl: string | null = qqCoverUrl
-    if (!coverUrl && item.picId) {
+    let coverUrl: string | null = null
+    if (item.picId) {
       const cover = await getCoverUrl(item.picId)
       if (cover.ok) coverUrl = cover.data
       else warnings.push({ songId: item.songId, error: `封面：${cover.error}` })
     }
 
     /*
-     * 歌词统一交给 fetchLyrics：先本源（QQ 歌→Tang 的 song_lyric；网易云歌→GD 带译文），
-     * 再兜底（Meting）。以前这里写了一段、刷新接口又写一段、还各自抄了遍"回网易云搜歌"，
-     * 现在只有一处规则。
+     * 歌词统一交给 fetchLyrics：GD（带译文）→ Meting（纯 LRC）。
+     * 以前这里写了一段、刷新接口又写一段，现在只有一处规则。
      *
      * 失败只记 warning：播放不该因为没有歌词而失败。
      */
@@ -150,7 +120,7 @@ export async function POST(req: NextRequest) {
         title: song.title,
         artist: song.artist,
         apiId: item.apiId,
-        source: isTencent ? "tencent" : "netease",
+        source: "netease",
       },
       { lyricId: item.lyricId }
     )
@@ -166,7 +136,7 @@ export async function POST(req: NextRequest) {
       const updated = await prisma.song.update({
         where: { id: item.songId },
         data: {
-          source: isTencent ? "tencent" : MUSIC_SOURCE,
+          source: MUSIC_SOURCE,
           apiId: item.apiId,
           picId: item.picId ?? null,
           lyricId: item.lyricId ?? null,

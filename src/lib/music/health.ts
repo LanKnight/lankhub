@@ -1,5 +1,4 @@
 import { searchSongs } from "@/lib/music-api"
-import { searchQqSongs } from "@/lib/music-qq"
 
 import { BUDGETS, PROVIDERS } from "./registry"
 import type { ProviderId } from "./types"
@@ -7,7 +6,7 @@ import type { ProviderId } from "./types"
 /**
  * 源健康计数（进程内，重启清零）。
  *
- * 为什么需要它：Tang 挂掉那次，我事后是"从服务器 curl 一下"才确认的 ——
+ * 为什么需要它：某个源挂掉时，事后只能"从服务器 curl 一下"才知道 ——
  * 站点本身没有任何地方能看出"是哪个源在失败、失败多久了"。
  * 后台要看的就是这个：每个源最近成功/失败、错误原因、预算余量。
  *
@@ -29,7 +28,6 @@ export interface ProviderHealth {
 
 const state: Record<ProviderId, ProviderHealth> = {
   gd: { success: 0, failure: 0, lastError: null, lastErrorAt: null, lastSuccessAt: null, lastLatencyMs: null },
-  tang: { success: 0, failure: 0, lastError: null, lastErrorAt: null, lastSuccessAt: null, lastLatencyMs: null },
   meting: { success: 0, failure: 0, lastError: null, lastErrorAt: null, lastSuccessAt: null, lastLatencyMs: null },
 }
 
@@ -76,13 +74,6 @@ export async function probeProvider(id: ProviderId): Promise<{ ok: boolean; deta
   try {
     if (id === "gd") {
       const result = await searchSongs("晴天")
-      const latencyMs = Date.now() - started
-      if (!result.ok) return { ok: false, detail: result.error, latencyMs }
-      return { ok: true, detail: `搜索正常，返回 ${result.data.length} 条`, latencyMs }
-    }
-
-    if (id === "tang") {
-      const result = await searchQqSongs("晴天", "周杰伦")
       const latencyMs = Date.now() - started
       if (!result.ok) return { ok: false, detail: result.error, latencyMs }
       return { ok: true, detail: `搜索正常，返回 ${result.data.length} 条`, latencyMs }

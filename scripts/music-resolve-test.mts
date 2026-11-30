@@ -16,15 +16,6 @@ const neteaseSongs: ResolvableSong[] = [
   { id: 177, title: "蜃楼", artist: "周深", apiId: "2140776001", source: "netease" },
 ]
 
-// QQ 源：晴天 / 周杰伦 的 song_mid（实测值）
-const tencentSong: ResolvableSong = {
-  id: 999,
-  title: "晴天",
-  artist: "周杰伦",
-  apiId: "0039MnYb0qxYhV",
-  source: "tencent",
-}
-
 let pass = 0
 const fail: string[] = []
 const check = (name: string, ok: boolean, detail = "") => {
@@ -61,15 +52,12 @@ async function runSong(song: ResolvableSong, label: string, expect?: ProviderNam
   check(`${label} 地址真的能取到音频`, p.ok && p.bytes > 0, `HTTP ${p.status} ${p.bytes}B`)
 }
 
-console.log("=== 1) 网易云歌曲（默认链：GD → Meting → QQ）===")
+console.log("=== 1) 网易云歌曲（默认链：GD → Meting）===")
 for (const song of neteaseSongs) {
-  await runSong(song, `${song.title}`, ["gd", "meting", "tang"])
+  await runSong(song, `${song.title}`, ["gd", "meting"])
 }
 
-console.log("\n=== 2) QQ 源歌曲（应命中 QQ，且优先 SQ）===")
-await runSong(tencentSong, "晴天（QQ源）", ["tang"])
-
-console.log("\n=== 3) 故障注入：禁用 GD，网易云歌曲应自动回退 ===")
+console.log("\n=== 2) 故障注入：禁用 GD，网易云歌曲应自动回退 ===")
 process.env.MUSIC_DISABLED_PROVIDERS = "gd"
 // 需要重新 import 才能让模块读到新的环境变量（模块顶层已读过一次）
 const fresh = await import(`../src/lib/music/resolve.ts?disabled=${Date.now()}`)
