@@ -99,6 +99,18 @@ export async function PUT(
       }
     }
 
+    /*
+     * 只有"改了内容"才算一次更新。置顶开关、浏览量自增都不该动 editedAt
+     * —— 否则前台显示的"更新时间"会被这些无关操作反复刷新。
+     */
+    const contentChanged =
+      (title !== undefined && title !== existing.title) ||
+      (summary !== undefined && summary !== existing.summary) ||
+      (content !== undefined && content !== existing.content) ||
+      (coverImage !== undefined && coverImage !== existing.coverImage) ||
+      (collectionId !== undefined && collectionId !== existing.collectionId) ||
+      (published !== undefined && published !== existing.published)
+
     const article = await prisma.article.update({
       where: { id },
       data: {
@@ -110,6 +122,7 @@ export async function PUT(
         published: effectivePublished,
         pinned: pinned ?? existing.pinned,
         collectionId: effectiveCollectionId,
+        ...(contentChanged ? { editedAt: new Date() } : {}),
       },
     })
 

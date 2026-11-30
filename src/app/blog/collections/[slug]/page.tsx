@@ -59,6 +59,7 @@ export default async function CollectionDetailPage({ params, searchParams }: Pro
         pinned: true,
         viewCount: true,
         createdAt: true,
+        editedAt: true,
         author: {
           select: { id: true, name: true, avatar: true },
         },
@@ -114,7 +115,7 @@ export default async function CollectionDetailPage({ params, searchParams }: Pro
                   summary={article.summary}
                   coverImage={article.coverImage}
                   viewCount={article.viewCount}
-                  createdAt={formatDate(article.createdAt)}
+                  createdAt={formatDate(article.editedAt ?? article.createdAt)}
                   pinned={article.pinned}
                   author={article.author}
                   index={index}

@@ -255,12 +255,28 @@ export default function RichTextEditor({
         class:
           "prose prose-gray max-w-none focus:outline-none min-h-[300px] px-6 py-4",
       },
-      handlePaste: (_view, event) => {
+      handlePaste: (view, event) => {
         const clipboard = event.clipboardData
         if (!clipboard) return false
 
         const text = clipboard.getData("text/plain")
         if (!text) return false
+
+        /*
+         * 代码块内粘贴：直接把原文当**一个文本节点**插进去，保留换行。
+         *
+         * 为什么不能落到下面那套转换：它会生成段落节点再 insertContent，
+         * 而块级节点插不进代码块内部 —— 内容就落到代码块外面了（"粘贴跑出去"）。
+         * 也不用赌 ProseMirror 的默认行为（不同版本对 code 的文本解析不一致），
+         * 这里显式 insertText 最稳。
+         */
+        if (view.state.selection.$from.parent.type.spec.code) {
+          const { tr } = view.state
+          // 统一换行：把 CRLF/CR 归一成 \n，代码块里一个新行就是一个换行符
+          tr.insertText(text.replace(/\r\n?/g, "\n"))
+          view.dispatch(tr)
+          return true
+        }
 
         /*
          * 有条理的判断顺序，尽量不破坏现在正常的粘贴：

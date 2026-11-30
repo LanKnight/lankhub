@@ -133,7 +133,7 @@ export default async function BlogDetailPage({
               <span className="font-medium text-gray-700">
                 {article.author.name}
               </span>
-              <span>{formatDate(article.createdAt)}</span>
+              <span>{formatDate(article.editedAt ?? article.createdAt)}</span>
               <span>·</span>
               <span>{readTime} 分钟阅读</span>
               <span>·</span>

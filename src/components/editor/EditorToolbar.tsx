@@ -272,3 +272,36 @@ export default function EditorToolbar({
     </div>
   )
 }
+
+/**
+ * 「代码块」按钮：选区跨多个段落时合并成**一个**代码块。
+ *
+ * 直接用 toggleCodeBlock 会对选区里每个段落分别执行 setBlockType，
+ * 段落之间不会合并 —— 选中十几行点一下就变成十几个独立代码块。
+ * 所以这里自己接管：取选区纯文本（保留换行）整体替换成一个代码块；
+ * 光标在单个段落里、或已经在代码块内时，仍走原来的 toggle（保持原手感）。
+ */
+function toggleCodeBlockMerged(editor: Editor) {
+  const { state } = editor
+  const { from, to, empty } = state.selection
+  const inCodeBlock = state.selection.$from.parent.type.spec.code === true
+
+  if (!empty && !inCodeBlock) {
+    const text = state.doc.textBetween(from, to, "\n", "\n")
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(
+        { from, to },
+        {
+          type: "codeBlock",
+          attrs: { language: "plaintext" },
+          content: text ? [{ type: "text", text }] : [],
+        }
+      )
+      .run()
+    return
+  }
+
+  editor.chain().focus().toggleCodeBlock().run()
+}

@@ -142,6 +142,10 @@ model Article {
   comments     Comment[]
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+  /// 「最后一次改内容」的时间。与 updatedAt 不同：updatedAt 会被浏览量自增、
+  /// 置顶开关等任何写入刷新，而前台要展示的是作者最后一次改稿。
+  /// 只在 标题/摘要/正文/封面/合集/发布状态 变化时写入。
+  editedAt     DateTime?
 
   @@index([published, createdAt])
   @@index([pinned, createdAt])

@@ -42,6 +42,8 @@ async function getArticles(page: number, q?: string) {
         pinned: true,
         viewCount: true,
         createdAt: true,
+        // 前台展示用「最后一次改稿时间」，没有改过的回落到发布时间
+        editedAt: true,
         author: {
           select: { id: true, name: true, avatar: true },
         },
@@ -113,7 +115,7 @@ export default async function BlogListPage({
                 summary={article.summary}
                 coverImage={article.coverImage}
                 viewCount={article.viewCount}
-                createdAt={formatDate(article.createdAt)}
+                createdAt={formatDate(article.editedAt ?? article.createdAt)}
                 pinned={article.pinned}
                 author={article.author}
                 collection={article.collection}
