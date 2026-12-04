@@ -1210,6 +1210,44 @@ html {
 }
 
 /*
+ * 标题的「呼吸」：整块标题（你好，我是 / LanKnight）明暗缓慢起伏。
+ *
+ * 三条硬约束（与首屏其他动态一致）：
+ *  1. **只动 opacity**，走合成器，不触发布局；
+ *  2. 必须挂在内层 span 上 —— 外层 h1 的 opacity 是场景切换用的（1 → 0），
+ *     动画写在 h1 上会盖掉 transition，切江湖态时标题关不掉；
+ *  3. 三处开关一个都不能漏：首屏滚出视口/切标签页（data-hero-motion）、
+ *     prefers-reduced-motion 直接不动。
+ */
+.hero-title-pulse {
+  display: block;
+  animation: hero-title-breathe 3s ease-in-out infinite;
+}
+
+@keyframes hero-title-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    /* 0.55 是试出来的：再低在宣纸底上会像"文字掉色"，再高就看不出呼吸 */
+    opacity: 0.55;
+  }
+}
+
+/* 首屏不可见 / 标签页切走：与雪、月晕、灯火一起停 */
+:root[data-hero-motion="paused"] .hero-title-pulse {
+  animation-play-state: paused;
+}
+
+/* 系统要求减少动效：干脆不呼吸，保持常亮 */
+@media (prefers-reduced-motion: reduce) {
+  .hero-title-pulse {
+    animation: none;
+  }
+}
+
+/*
  * 标题分两行：中文题字（行书、逐字错落）在上，英文署名（衬线）在下。
  * 不做自动换行 —— 自动折行的断点会随视口变，同一版式一会儿一行一会儿两行。
  */

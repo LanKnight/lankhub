@@ -52,11 +52,19 @@ export default function HeroSection() {
               className="hero-display hero-title-swap col-start-1 row-start-1 self-center justify-self-start text-5xl sm:text-6xl lg:text-7xl animate-rise-in"
               style={{ animationDelay: `${ENTER_DELAY.title}ms` }}
             >
-              {/* 中文题字一行、英文署名另起一行：这是刻意的版式，不是被挤断的 */}
-              <span className="hero-title-cjk">
-                <HeroType text="你好，我是" />
+              {/*
+                呼吸层：一个**内层** span 承担闪烁（只动 opacity）。
+                为什么不能直接给 h1 加动画：h1 的 opacity 是场景切换用的
+                （normal 1 → 江湖态 0），动画会盖掉 transition 的值，
+                切图景时标题就关不掉了。用内层包一层，两者互不干扰。
+              */}
+              <span className="hero-title-pulse">
+                {/* 中文题字一行、英文署名另起一行：这是刻意的版式，不是被挤断的 */}
+                <span className="hero-title-cjk">
+                  <HeroType text="你好，我是" />
+                </span>
+                <span className="hero-title-latin">LanKnight</span>
               </span>
-              <span className="hero-title-latin">LanKnight</span>
             </h1>
             {/*
               箴言比标题小一号：它有 11 个字，和标题同号会在 lg 宽度上折成两行，

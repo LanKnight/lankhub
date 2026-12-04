@@ -40,24 +40,48 @@ Auth.js v5（密码 + 邮箱验证码，JWT）；TipTap 3 编辑器；PM2 + Ngin
 
 ---
 
-## 2. 环境与本机的坑（能省几小时）
+## 2. 环境事实（照抄就能干活）
 
-1. **PowerShell 会吃掉引号、也会把中文搞成乱码**。
-   写文件用编辑器工具或 `node -e`；需要跑远端脚本时用 **base64 传脚本**：
-   ```bash
-   ssh ... "echo '<base64>' | base64 -d | bash"
-   ```
-2. **长时间的远端命令不要挂在前台**：SSH 断开会把远端进程带走。
+| 项 | 值 |
+| --- | --- |
+| 线上服务器 | `8.134.186.118`，应用目录 `/root/lankhub`，PM2 进程名 `next-app` |
+| 数据库 | SQLite `dev.db`（服务器与本机各一份），查询用 `sqlite3 -separator ' \| '` |
+| 服务器规格 | 2 核 / 3.5G 内存 / 40G 磁盘，跑 next-app + nginx |
+| SSH 私钥 | `~/.ssh/lankhub-personal`（运维 MCP 用的是**另一把受限密钥**，只能跑固定动作，读不到 AUTH_SECRET） |
+| 本机代理 | `http://127.0.0.1:7897`。访问 GitHub / npm **必须走代理**，直连会 `Connection was reset` |
+| 生产登录态 | 用 `.env.local` 的 `AUTH_SECRET` 现签 `__Secure-authjs.session-token`（名字与 salt 都要带 `__Secure-` 前缀） |
+| 本机端口 | 3000 已被 next 占用（`next start -H 127.0.0.1`），起别的服务要换端口 |
+| 字体/图片 | 图片上传前必须压缩；反向代理请求体上限约 1MB |
+
+## 3. 踩过的坑（一条一句，别再踩）
+
+1. **构建直接覆盖正在服务的 `.next`** → 构建的几十秒里线上 `ChunkLoadError`。
+   已改成原子构建（`.next-new` → 停服 → 换名 → 重启），见 `scripts/deploy-build.sh`。
+2. **`next build` 会改写 `tsconfig.json`** → 工作区变脏，部署守卫拒绝下一次部署。
+   构建脚本里会 `git checkout -- tsconfig.json` 还原。
+3. **`git checkout -- a b` 有未跟踪路径时整体失败**（再配 `|| true` 就静默失效）。
+   要还原的文件必须分开写。
+4. **PowerShell 会吃掉引号、把中文搞成乱码**。改文件用编辑器工具；
+   要跑远端脚本就 base64 传：`ssh ... "echo '<b64>' | base64 -d | bash"`。
+5. **SSH 前台跑长命令会被 SIGHUP 杀掉**（`npm install` 就这么断过）。
    用 `setsid nohup ... > /tmp/x.log 2>&1 < /dev/null &`，再单独轮询日志。
-3. **端口 3000 被 next-app 占着**（`next start -H 127.0.0.1` 默认 3000）。
-   起其它服务（如曾经试过的酷狗 API）要换端口，否则 curl 到的是站点自己。
-4. **部署守卫要求工作区干净**：`next build` 会重排 `tsconfig.json`，
-   所以构建脚本里会 `git checkout -- tsconfig.json`，否则下一次部署会被拒绝。
-5. **`prisma db push` 不会更新客户端**：改完 schema 必须 `prisma generate`。
+6. **端口冲突很隐蔽**：3000 上起别的服务，`curl` 到的是站点自己（返回 HTML 而不是 JSON）。
+7. **`prisma db push` 不更新客户端** → 必须再 `prisma generate`，否则报字段不存在的校验错。
+8. **断言别用 `body.textContent`**：Next 的 RSC payload 在 inline script 里，会误判。
+   断表格行、断具体元素。
+9. **图片超过约 1MB 传不上去**（nginx 限制）→ 上传前压缩，`src/lib/image-compress.ts`。
+10. **`Article.updatedAt` 会被浏览量自增刷新**（Prisma `@updatedAt` 的行为），
+    所以"最近改稿时间"用单独的 `editedAt`，只在内容/发布状态变化时写。
+11. **新增路由/接口必须重新构建**：`pm2 restart` 只重启进程，`.next` 里没有新路由。
+    症状是请求落到 Auth.js 的 catch-all 上返回 `400 Bad request`，很像鉴权失败。
+12. **第三方音乐接口的教训**：QQ（Tang）长期不可达已删除；自建酷狗在机房 IP 上
+    被 SSA 二次验证拦死。现在只剩 GD + Meting 两条线路，详见 `music/music-plan.md`。
+13. **对外服务都有自限流**（GD 45 次 / 5 分钟等）。压测或批量操作要按这个节奏来，
+    否则会把配额打光、整站一段时间放不出声音。
 
 ---
 
-## 3. 怎么验证（别靠"看起来对"）
+## 4. 怎么验证（别靠"看起来对"）
 
 - 起本地服务：`npx --no-install next start -p <随机端口>`，
   用无头 Edge + CDP 打开页面，**断言数据库行 / 表格文本**，而不是 `body.textContent`
@@ -69,7 +93,7 @@ Auth.js v5（密码 + 邮箱验证码，JWT）；TipTap 3 编辑器；PM2 + Ngin
 
 ---
 
-## 4. 部署
+## 5. 部署
 
 `npm run update` = 备份 → git pull → npm ci → db migrate → **原子构建** → 重启。
 
@@ -81,7 +105,7 @@ Auth.js v5（密码 + 邮箱验证码，JWT）；TipTap 3 编辑器；PM2 + Ngin
 
 ---
 
-## 5. 待办与已知问题
+## 6. 待办与已知问题
 
 | 项 | 状态 |
 | --- | --- |
@@ -93,7 +117,7 @@ Auth.js v5（密码 + 邮箱验证码，JWT）；TipTap 3 编辑器；PM2 + Ngin
 
 ---
 
-## 6. 关键路径速查
+## 7. 关键路径速查
 
 ```
 src/app/blog/                      文章列表与详情（列表显示 updatedAt→editedAt）
