@@ -130,19 +130,37 @@ function pickMarkdownFile() {
     if (!existsSync(explicit)) fail("args", `指定的文件不存在：${argv.file}`)
     return explicit
   }
+
   const mdFiles = readdirSync(dir)
     .filter((name) => name.toLowerCase().endsWith(".md"))
     .map((name) => path.join(dir, name))
   if (mdFiles.length === 0) fail("args", "目录里没有 .md 文件")
 
-  // 优先取文件名带《》的（正文），再退回取正文最长的那个
+  /*
+   * 挑正文的顺序（越具体越优先）：
+   *  1. 文件名带《》的 —— 作者的习惯是正文用书名号
+   *  2. 排除"提示词/模板/说明/README"这类辅助文件
+   *  3. 剩下的取最大的
+   *
+   * 为什么第 2 步必须有：以前只按"最大"挑，结果提示词文件比正文大 0.4KB，
+   * 就把提示词当文章发了（2026-12-04 真实踩到：22.7KB 的写作提示词 vs 22.3KB 正文）。
+   */
   const bookTitled = mdFiles.filter((file) => /《.+》/.test(path.basename(file)))
-  if (bookTitled.length === 1) return bookTitled[0]
-  if (bookTitled.length > 1) {
+  if (bookTitled.length >= 1) {
     return bookTitled.sort((a, b) => statSync(b).size - statSync(a).size)[0]
   }
-  return mdFiles.sort((a, b) => statSync(b).size - statSync(a).size)[0]
+
+  const AUXILIARY = /提示词|模板|说明|大纲|提纲|readme|prompt/i
+  const candidates = mdFiles.filter((file) => !AUXILIARY.test(path.basename(file)))
+  if (candidates.length === 0) {
+    fail(
+      "args",
+      `这个目录里只有辅助文件（${mdFiles.map((f) => path.basename(f)).join("、")}），找不到正文；请用 --file 指定`
+    )
+  }
+  return candidates.sort((a, b) => statSync(b).size - statSync(a).size)[0]
 }
+
 
 function parseArticle(file) {
   const raw = readFileSync(file, "utf8").replace(/\r\n/g, "\n").replace(/^\uFEFF/, "")
