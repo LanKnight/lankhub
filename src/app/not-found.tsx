@@ -11,7 +11,7 @@ export default function NotFound() {
         <p className="text-gray-500">你访问的页面可能已被移除或地址错误</p>
         <div className="flex items-center justify-center gap-3">
           <Link
-            href="/"
+            href="/home"
             className="inline-flex items-center gap-2 px-5 py-2.5 bg-gray-900 text-white rounded-lg hover:bg-gray-700 transition-colors text-sm"
           >
             <Home size={16} />

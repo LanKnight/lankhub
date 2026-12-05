@@ -1,19 +1,21 @@
-import { ViewTransition } from "react"
-import HeroSection from "@/components/home/HeroSection"
+import type { Metadata } from "next"
+
+import MuseumStage from "@/components/museum/MuseumStage"
 
 /**
- * 首页。
+ * 首页 = 博物馆（墨境）。
  *
- * 2026-11 改版：按站长要求删掉了「关于我 / 兴趣爱好 / 座右铭」三段，
- * 首页**只保留欢迎界面**。原来那三段的内容已经在站点其它地方有归属
- * （文章、动态、简历），首页不再复述一遍。
+ * 2026-12 改版：站长要求「以后访问网站优先进入博物馆场景」。
+ * 原来的山水首屏整体搬到 /home，顶栏的 lankHub 文字负责在两处之间切换。
  *
- * 保留 <ViewTransition>：首屏进入时的转场与页面切换动画依赖它。
+ * 这里保持 Server Component：3D 场景全部在客户端挂载（MuseumStage），
+ * 首屏不需要它参与 SSR —— three.js 在服务端渲染没有意义。
  */
+export const metadata: Metadata = {
+  title: "墨境 · 阑客数字美术馆",
+  description: "lankHub 的三维展厅：文章、诗卷、照片与时光，被摆进一座可以走动的美术馆。",
+}
+
 export default function HomePage() {
-  return (
-    <ViewTransition enter="auto" exit="auto" default="none">
-      <HeroSection />
-    </ViewTransition>
-  )
+  return <MuseumStage />
 }

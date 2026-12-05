@@ -89,7 +89,7 @@ export default async function MusicPage() {
       <div className="min-h-screen bg-white">
         {/* pb-28 给底部固定播放条留位置 */}
         <div className="mx-auto max-w-5xl px-4 py-12 pb-28">
-          <BackLink fallbackHref="/" className="mb-8" />
+          <BackLink fallbackHref="/home" className="mb-8" />
 
           <div className="mb-10 text-center">
             <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gray-100">

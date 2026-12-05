@@ -1,0 +1,50 @@
+/*
+ * 博物馆与站点外壳的衔接样式（不参与 style.source.css 的作用域生成）。
+ *
+ * 为什么单独一个文件：museum.css 是从博物馆原样式自动生成的，
+ * 每次重新生成都会覆盖，所以"和站点布局对齐"这类改写必须放在这里。
+ */
+
+/*
+ * 站点顶栏高 4rem、z-50；博物馆 HUD 是 z-20。
+ * ① 顶栏会把 HUD 的顶行压住 → 整体下移一个顶栏高度。
+ *    用 html[data-museum] 提高特异性：museum.css 是在 main.js 里动态引入的，
+ *    加载顺序晚于本文件，同特异性会被它覆盖回去（实测过一次）。
+ */
+html[data-museum="1"] .museum-root .hud__top {
+  top: 4rem;
+}
+
+/*
+ * ② 顶栏的品牌字（lankHub · 墨境）本身就是入口，博物馆自己的品牌块
+ *    （墨境 / 阑客数字美术馆）会和它叠在一起。嵌入式场景下只留站点那个：
+ *    它承担"点一下离开墨境"的职责，位置也更符合访客预期。
+ */
+html[data-museum="1"] .museum-root .hud__brand {
+  display: none;
+}
+
+/*
+ * 博物馆模式下页面不滚动：3D 场景本身是固定的，
+ * 底下如果还能滚出站点页脚会很怪（且滚轮被 Input 用来控制视角时会打架）。
+ */
+html[data-museum="1"],
+html[data-museum="1"] body {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* 站点页脚在博物馆里没有意义：整页被 3D 场景盖住，留着只会多出滚动高度 */
+html[data-museum="1"] footer,
+html[data-museum="1"] .back-to-top {
+  display: none;
+}
+
+/*
+ * 顶栏在博物馆里是"浮"在暗场上的：只要那一行字，
+ * 不要纸底、不要分割线（Navbar 已按 inMuseum 切到透明 + 浅色字）。
+ */
+html[data-museum="1"] header.site-navbar {
+  border-bottom: 0;
+  backdrop-filter: none;
+}

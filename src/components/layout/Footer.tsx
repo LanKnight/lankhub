@@ -25,7 +25,7 @@ export default function Footer() {
           {/* Links */}
           <div className="flex items-center gap-6">
             <Link
-              href="/"
+              href="/home"
               className="text-sm text-gray-500 hover:text-gray-900 transition-colors"
             >
               首页

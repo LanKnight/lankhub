@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>墨境 · 阑客数字美术馆</title>
+    <meta name="description" content="墨境 — 一座可漫游的三维数字美术馆。展品来自 lankhub.xyz。" />
+    <link rel="icon" href="./hero/avatar.webp" />
+  </head>
+  <body>
+    <canvas id="stage" aria-label="三维美术馆场景"></canvas>
+
+    <!-- ── 载入 / 序 ───────────────────────────────────────────── -->
+    <div id="veil" class="veil">
+      <div class="veil__ink"></div>
+      <div class="veil__inner">
+        <div class="veil__seal">阑客</div>
+        <h1 class="veil__title" id="veilTitle">墨境</h1>
+        <p class="veil__sub" id="veilSub">阑客数字美术馆</p>
+        <div class="veil__bar"><i id="veilBar"></i></div>
+        <p class="veil__hint" id="veilHint">正在研墨…</p>
+        <button class="veil__enter" id="enter" disabled>入 馆</button>
+        <p class="veil__note">建议佩戴耳机 · 移动鼠标环顾 · WASD 行走 · 点击展品 · Esc 唤出鼠标</p>
+      </div>
+    </div>
+
+    <!-- ── HUD ─────────────────────────────────────────────────── -->
+    <div id="hud" class="hud" hidden>
+      <div class="hud__top">
+        <button class="hud__brand" id="brandBtn" title="回到序厅">
+          <span class="hud__brandSeal">墨</span>
+          <span class="hud__brandText">墨境<small>阑客数字美术馆</small></span>
+        </button>
+        <div class="hud__room" id="roomTag">
+          <span class="hud__roomIdx" id="roomIdx">壹</span>
+          <span class="hud__roomName" id="roomName">序厅</span>
+          <span class="hud__roomEn" id="roomEn">Threshold</span>
+        </div>
+        <div class="hud__tools">
+          <button class="tool" id="tourBtn" title="自动导览 (T)"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>导览</span></button>
+          <button class="tool" id="mapBtn" title="展厅导览图 (M)"><svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg><span>地图</span></button>
+          <button class="tool" id="soundBtn" title="声音 (N)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg><span>声音</span></button>
+          <button class="tool" id="helpBtn" title="操作说明 (H)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 114 2c-.9.7-1.5 1.2-1.5 2.5M12 17v.5"/></svg><span>说明</span></button>
+        </div>
+      </div>
+
+      <div class="reticle" id="reticle"></div>
+      <div class="tip" id="tip"></div>
+
+      <div class="hud__bottom">
+        <div class="keys" id="keys">
+          <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 行走</span>
+          <span><kbd>鼠标</kbd> 环顾</span>
+          <span><kbd>点击</kbd> 靠近 / 观展</span>
+          <span><kbd>Shift</kbd> 快走</span>
+          <span><kbd>Esc</kbd> 唤出鼠标</span>
+        </div>
+        <div class="progress" id="progress"><i id="progressBar"></i><span id="progressText">已发现 0 / 0</span></div>
+      </div>
+    </div>
+
+    <!-- 指针未锁定时的提示 -->
+    <div class="lockhint" id="lockHint">点击画面继续环顾</div>
+
+    <!-- ── 展品详情 ───────────────────────────────────────────── -->
+    <aside id="panel" class="panel" aria-hidden="true">
+      <button class="panel__close" id="panelClose" aria-label="关闭">×</button>
+      <div class="panel__scroll" id="panelBody"></div>
+    </aside>
+
+    <!-- ── 展厅地图 ───────────────────────────────────────────── -->
+    <div id="map" class="map" hidden>
+      <div class="map__inner">
+        <header>
+          <h2>展厅导览</h2>
+          <p>点击展厅可直接前往</p>
+          <button class="map__close" id="mapClose" aria-label="关闭">×</button>
+        </header>
+        <canvas id="mapCanvas" width="900" height="620"></canvas>
+        <div class="map__legend" id="mapLegend"></div>
+      </div>
+    </div>
+
+    <!-- ── 操作说明 ───────────────────────────────────────────── -->
+    <div id="help" class="modal" hidden>
+      <div class="modal__inner">
+        <button class="modal__close" id="helpClose" aria-label="关闭">×</button>
+        <h2>观展须知</h2>
+        <dl class="helpGrid">
+          <dt>行走</dt><dd><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向键；按住 <kbd>Shift</kbd> 加快脚步</dd>
+          <dt>环顾</dt><dd>直接移动鼠标即可（指针已锁定，图标隐藏）；滚轮可轻微推拉镜头。触屏为单指滑动</dd>
+          <dt>鼠标</dt><dd>按 <kbd>Esc</kbd> 唤出鼠标图标，点一下画面重新锁定；打开详情面板、地图或本说明时会自动放出鼠标</dd>
+          <dt>靠近</dt><dd>点击地面或水面，缓步走过去</dd>
+          <dt>观展</dt><dd>点击画作、卷轴或屏幕，镜头会移步到最佳观赏位</dd>
+          <dt>换厅</dt><dd>点击门洞，或按 <kbd>1</kbd>–<kbd>8</kbd> 直达展厅</dd>
+          <dt>导览</dt><dd>按 <kbd>T</kbd> 开启自动导览，<kbd>Esc</kbd> 随时停下</dd>
+          <dt>其他</dt><dd><kbd>M</kbd> 地图 · <kbd>N</kbd> 声音 · <kbd>H</kbd> 本说明 · <kbd>F</kbd> 全屏</dd>
+        </dl>
+        <p class="helpNote">展品全部来自 <a href="https://www.lankhub.xyz" target="_blank" rel="noopener">lankhub.xyz</a> —— 一位码农、游戏玩家与生活记录者的个人博客。</p>
+      </div>
+    </div>
+
+    <!-- ── 字幕（导览） ───────────────────────────────────────── -->
+    <div id="caption" class="caption" hidden></div>
+
+    <noscript><p style="color:#e8e2d4;padding:2rem;font-family:serif">本馆需要启用 JavaScript 与 WebGL。</p></noscript>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

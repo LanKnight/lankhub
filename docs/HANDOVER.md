@@ -129,3 +129,49 @@ prisma/schema.prisma               数据模型
 scripts/deploy-build.sh            原子构建（部署用）
 scripts/publish-article.mjs        本地 Markdown 一键发布
 ```
+
+---
+
+## 8. 墨境（三维展馆）
+
+首页 `/` 是从独立项目移植进来的 Three.js 展馆，原项目（`testDemo/miniUITest/museum`）已删除，
+现在只有这一份代码。
+
+**结构**
+
+```
+src/museum/                场景与交互，纯 JS（不含 React）
+  main.js                  启动、主循环、导览（import 即 boot）
+  core/                    renderer / player / input / lights / audio / text / theme / water
+  world/                   平面规划、展厅、展品摆位、8 个 room 模块
+  ui/ui.js                 HUD 交互（面板、地图、字幕）
+  hud.js                   原 index.html 的 <body> 骨架（由脚本从 index.source.html 提取）
+  museum.css               作用域版样式（由 scripts/museum-scope-css.mjs 生成）
+  museum-shell.css         与站点外壳衔接的少量覆盖（顶栏高度、隐藏页脚等）
+  museum.config.json       展厅几何参数（plan.*），运行时只读
+src/components/museum/MuseumStage.tsx   挂载 HUD + 动态 import main.js + 卸载时 dispose
+src/app/page.tsx          博物馆（/）
+src/app/home/page.tsx     站点首页（原山水首屏）
+src/lib/museum/content.ts 展品清单生产器（Prisma 只读）
+src/app/api/museum/content/route.ts   GET 清单，进程内缓存 60s
+```
+
+**数据同步（重要）**
+
+- 清单是**运行时**从同一份 `dev.db` 生成的，不再有 `public/data/content.json`
+  这种构建产物 —— 发文/发动态后自动进馆，不需要手工同步
+- 展品图直接复用 `/api/images/*`，不生成缩图（服务器零额外压缩开销）
+- 改了 `style.source.css` 要重新跑 `node scripts/museum-scope-css.mjs` 生成 `museum.css`
+
+**集成时的三个坑（已处理）**
+
+1. 原样式有 `:root / * / html, body / body.is-day`，直接引入会让站点滚动失效
+   → 全部选择器加 `.museum-root` 前缀，主题类挂在 wrapper 上
+2. 站点顶栏 z-50 高于博物馆 HUD 的 z-20，且高度 64px
+   → `museum-shell.css` 把 HUD 顶行下移 4rem，并隐藏博物馆自带品牌块（顶栏 logo 承担品牌与切换）
+3. 博物馆原本是整页 App，不需要卸载；移植后切页会卸载组件
+   → `main.js` 导出 `disposeMuseum()`，`MuseumStage` 卸载时取消 RAF、移除监听
+
+**验收方式**：无头 Edge 必须带 `--enable-unsafe-swiftshader`
+（否则 WebGL 不可用，会只看到"加载失败"）。检查点：canvas 有尺寸、`veilHint` 变成"墨已研好"、
+点「入馆」后 `#hud` 可见、`roomName` 是"序厅"、控制台无错误。

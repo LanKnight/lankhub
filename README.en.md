@@ -24,6 +24,11 @@ A personal site meant to be actually used: publish articles, group them into
 collections, let readers comment, keep an online résumé, and hang a playable
 playlist ("清弦") beside it all. Ink-wash visuals; no ads, no paid content.
 
+**The landing page is a walkable 3D museum (墨境)**: articles, poems, photos and
+moments are arranged into exhibition halls — walk with WASD, look around with the
+mouse, click an exhibit to read it. The lankHub wordmark in the top bar switches
+between the museum and the regular site.
+
 Live: <https://www.lankhub.xyz>
 
 ## Features
@@ -69,6 +74,7 @@ Live: <https://www.lankhub.xyz>
 | Data | SQLite + Prisma 7 + better-sqlite3 |
 | Auth | Auth.js v5 (password + email code, JWT session) |
 | Editor | TipTap 3 (code highlighting, Mermaid, compressed image upload) |
+| 3D | Three.js 0.187 (the "墨境" museum, lazily loaded on the client) |
 | Email | Resend HTTP API (called directly, no SDK) |
 | Deploy | PM2 + Nginx + Let's Encrypt |
 
@@ -101,6 +107,7 @@ without them the site still runs (email features switch themselves off).
 ```
 src/
 ├── app/            # pages and APIs (app/blog, app/music, app/admin, app/api)
+├── museum/         # the 墨境 museum: scene, halls, interaction, styles (Three.js)
 ├── components/     # UI (editor / blog / music / layout …)
 ├── lib/            # utilities and domain logic (music/ = playback resolution)
 └── generated/      # Prisma client (not committed)

@@ -1,0 +1,530 @@
+/*
+ * 博物馆样式（由 scripts/museum-scope-css.mjs 从 style.source.css 生成，不要手改）。
+ *
+ * 所有选择器都限制在 .museum-root 之内，避免污染站点其它页面；
+ * 唯一新增的规则是最上面这条 .museum-root 自身（原 html, body 的属性搬过来）。
+ * 3D canvas 与 HUD 本身用 position: fixed 铺满视口，所以 wrapper 只需要承载变量。
+ */
+
+.museum-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ink-950);
+  color: var(--paper-200);
+  font-family: var(--serif);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   墨境 · 阑客数字美术馆
+   Ink-wash palette: near-black ink, rice-paper white, cinnabar red
+   ═══════════════════════════════════════════════════════════════ */
+
+.museum-root {
+  --ink-950: #050607;
+  --ink-900: #0a0c0e;
+  --ink-800: #12151a;
+  --ink-700: #1c2027;
+  --ink-600: #2a3038;
+  --ink-500: #3d444e;
+
+  --paper-100: #f4efe4;
+  --paper-200: #e9e3d5;
+  --paper-300: #cfc8b8;
+  --paper-400: #a59f92;
+  --paper-500: #7d786e;
+
+  --cinnabar: #c8402f;
+  --cinnabar-hi: #e0573f;
+  --cinnabar-lo: #7e2318;
+  --gold: #b89768;
+
+  --serif: 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  --brush: 'Zhi Mang Xing', 'Ma Shan Zheng', 'Noto Serif SC', serif;
+  --kai: 'Ma Shan Zheng', 'Noto Serif SC', serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, monospace;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --hud-pad: clamp(12px, 2vw, 28px);
+}
+
+.museum-root * { box-sizing: border-box; }
+
+.museum-root, .museum-root {
+  margin: 0; padding: 0; height: 100%;
+  background: var(--ink-950);
+  color: var(--paper-200);
+  font-family: var(--serif);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior: none;
+}
+
+.museum-root #stage {
+  position: fixed; inset: 0;
+  width: 100%; height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+.museum-root #stage.is-dragging { cursor: grabbing; }
+.museum-root #stage.is-hot { cursor: pointer; }
+.museum-root #stage.is-locked { cursor: none; }
+
+.museum-root button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.museum-root a { color: var(--gold); text-underline-offset: 3px; }
+.museum-root kbd {
+  display: inline-block; min-width: 1.5em; padding: 0.1em 0.42em;
+  font-family: var(--mono); font-size: 0.78em; line-height: 1.5;
+  color: var(--paper-200);
+  background: rgba(233, 227, 213, 0.07);
+  border: 1px solid rgba(233, 227, 213, 0.18);
+  border-radius: 4px;
+  margin: 0 0.12em;
+}/* ── 载入帷幕 ─────────────────────────────────────────────── */
+
+
+.museum-root .veil {
+  position: fixed; inset: 0; z-index: 60;
+  display: grid; place-items: center;
+  background: radial-gradient(120% 90% at 50% 40%, #101317 0%, #07080a 55%, #030405 100%);
+  transition: opacity 1.6s var(--ease-in-out), visibility 1.6s;
+}
+.museum-root .veil.is-gone { opacity: 0; visibility: hidden; pointer-events: none; }
+
+.museum-root .veil__ink {
+  position: absolute; inset: -10%;
+  background:
+    radial-gradient(38% 30% at 22% 78%, rgba(200, 64, 47, 0.10), transparent 70%),
+    radial-gradient(46% 36% at 78% 22%, rgba(233, 227, 213, 0.05), transparent 72%),
+    radial-gradient(60% 50% at 50% 110%, rgba(233, 227, 213, 0.04), transparent 70%);
+  filter: blur(30px);
+  animation: drift 26s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  from { transform: translate3d(-2%, 1%, 0) scale(1); }
+  to { transform: translate3d(2%, -1.5%, 0) scale(1.06); }
+}
+
+.museum-root .veil__inner {
+  position: relative; text-align: center;
+  padding: 0 24px; max-width: 620px;
+  animation: rise 1.4s var(--ease-out) both;
+}
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+.museum-root .veil__seal {
+  display: inline-grid; place-items: center;
+  width: 46px; height: 46px;
+  font-family: var(--kai); font-size: 19px; line-height: 1;
+  color: #f6e9e2; letter-spacing: -0.02em;
+  background: var(--cinnabar);
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 10px 34px rgba(200, 64, 47, 0.34);
+  writing-mode: vertical-rl;
+  margin-bottom: 26px;
+}
+.museum-root .veil__title {
+  margin: 0; font-family: var(--brush); font-weight: 400;
+  font-size: clamp(76px, 15vw, 168px); line-height: 0.92;
+  color: var(--paper-100);
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 60px rgba(233, 227, 213, 0.16);
+}
+.museum-root .veil__sub {
+  margin: 14px 0 0; font-size: clamp(13px, 1.5vw, 16px);
+  letter-spacing: 0.62em; text-indent: 0.62em;
+  color: var(--paper-400);
+}
+.museum-root .veil__bar {
+  margin: 40px auto 14px; width: min(300px, 62vw); height: 1px;
+  background: rgba(233, 227, 213, 0.14); overflow: hidden;
+}
+.museum-root .veil__bar i {
+  display: block; height: 100%; width: 0%;
+  background: linear-gradient(90deg, var(--cinnabar-lo), var(--cinnabar-hi));
+  transition: width 0.35s var(--ease-out);
+}
+.museum-root .veil__hint {
+  margin: 0; min-height: 1.5em; font-size: 12px; letter-spacing: 0.28em;
+  color: var(--paper-500);
+}
+.museum-root .veil__enter {
+  margin-top: 30px; padding: 13px 44px;
+  font-family: var(--serif); font-size: 15px; letter-spacing: 0.5em; text-indent: 0.5em;
+  color: var(--paper-100);
+  border: 1px solid rgba(233, 227, 213, 0.28);
+  background: rgba(233, 227, 213, 0.03);
+  opacity: 0; transform: translateY(8px);
+  transition: opacity 0.8s var(--ease-out), transform 0.8s var(--ease-out),
+              background 0.3s, border-color 0.3s, color 0.3s, box-shadow 0.3s;
+}
+.museum-root .veil__enter.is-ready { opacity: 1; transform: none; }
+.museum-root .veil__enter.is-ready:hover {
+  background: var(--cinnabar); border-color: var(--cinnabar);
+  box-shadow: 0 12px 44px rgba(200, 64, 47, 0.38);
+}
+.museum-root .veil__enter:disabled { cursor: default; }
+.museum-root .veil__note {
+  margin: 26px 0 0; font-size: 11.5px; letter-spacing: 0.18em; color: var(--paper-500);
+  opacity: 0.85;
+}/* ── HUD ─────────────────────────────────────────────────── */
+
+
+.museum-root .hud {
+  position: fixed; inset: 0; z-index: 20; pointer-events: none;
+  animation: fadein 1.6s var(--ease-out) both;
+}
+@keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+.museum-root .hud[hidden] { display: none; }
+.museum-root .hud > * { pointer-events: none; }
+.museum-root .hud button, .museum-root .hud .progress { pointer-events: auto; }
+
+.museum-root .hud__top {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: start;
+  gap: 16px; padding: var(--hud-pad);
+  background: linear-gradient(180deg, rgba(4, 5, 6, 0.72) 0%, rgba(4, 5, 6, 0) 100%);
+}
+
+.museum-root .hud__brand { display: flex; align-items: center; gap: 11px; justify-self: start; }
+.museum-root .hud__brandSeal {
+  display: grid; place-items: center; width: 30px; height: 30px;
+  font-family: var(--kai); font-size: 17px; color: #f6e9e2;
+  background: var(--cinnabar); border-radius: 3px;
+  transition: transform 0.4s var(--ease-out), box-shadow 0.4s;
+}
+.museum-root .hud__brand:hover .hud__brandSeal { transform: rotate(-4deg) scale(1.08); box-shadow: 0 6px 22px rgba(200, 64, 47, 0.5); }
+.museum-root .hud__brandText {
+  display: flex; flex-direction: column; align-items: flex-start;
+  font-family: var(--brush); font-size: 23px; line-height: 1; color: var(--paper-100);
+}
+.museum-root .hud__brandText small {
+  font-family: var(--serif); font-size: 10px; letter-spacing: 0.26em;
+  color: var(--paper-500); margin-top: 4px;
+}
+
+.museum-root .hud__room {
+  justify-self: center; text-align: center;
+  display: flex; align-items: baseline; gap: 12px;
+  padding: 7px 20px 8px;
+  border-top: 1px solid rgba(233, 227, 213, 0.16);
+  border-bottom: 1px solid rgba(233, 227, 213, 0.16);
+  transition: opacity 0.6s, transform 0.6s var(--ease-out);
+}
+.museum-root .hud__room.is-swapping { opacity: 0; transform: translateY(-6px); }
+.museum-root .hud__roomIdx {
+  font-family: var(--kai); font-size: 14px; color: var(--cinnabar-hi);
+  border: 1px solid rgba(200, 64, 47, 0.5); border-radius: 2px;
+  padding: 1px 6px; line-height: 1.35;
+}
+.museum-root .hud__roomName {
+  font-family: var(--brush); font-size: 30px; line-height: 1; color: var(--paper-100);
+  letter-spacing: 0.1em;
+}
+.museum-root .hud__roomEn {
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.24em;
+  text-transform: uppercase; color: var(--paper-500);
+}
+
+.museum-root .hud__tools { justify-self: end; display: flex; gap: 6px; }
+.museum-root .tool {
+  display: flex; align-items: center; gap: 7px;
+  padding: 8px 12px; border-radius: 3px;
+  font-size: 12px; letter-spacing: 0.16em; color: var(--paper-300);
+  border: 1px solid rgba(233, 227, 213, 0.13);
+  background: rgba(8, 10, 12, 0.42);
+  backdrop-filter: blur(8px);
+  transition: color 0.25s, border-color 0.25s, background 0.25s;
+}
+.museum-root .tool svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.museum-root .tool:hover { color: var(--paper-100); border-color: rgba(233, 227, 213, 0.34); background: rgba(18, 21, 26, 0.7); }
+.museum-root .tool.is-on { color: #f6e9e2; border-color: var(--cinnabar); background: rgba(200, 64, 47, 0.2); }
+.museum-root .tool.is-off .wave { opacity: 0.18; }
+@media (max-width: 760px) { .museum-root .tool span { display: none; } .museum-root .hud__roomEn { display: none; }}
+
+.museum-root .reticle {
+  position: absolute; left: 50%; top: 50%; width: 5px; height: 5px;
+  margin: -2.5px 0 0 -2.5px; border-radius: 50%;
+  background: rgba(233, 227, 213, 0.3);
+  transition: transform 0.35s var(--ease-out), background 0.3s, box-shadow 0.3s;
+}
+.museum-root .reticle.is-hot {
+  transform: scale(2.6); background: transparent;
+  box-shadow: 0 0 0 1px rgba(224, 87, 63, 0.9), 0 0 18px rgba(224, 87, 63, 0.45);
+}
+
+.museum-root .tip {
+  position: absolute; left: 0; top: 0;
+  padding: 6px 12px 7px; border-radius: 2px;
+  font-size: 12.5px; letter-spacing: 0.1em; white-space: nowrap;
+  color: var(--paper-100);
+  background: rgba(6, 7, 9, 0.78);
+  border: 1px solid rgba(233, 227, 213, 0.16);
+  border-left: 2px solid var(--cinnabar);
+  opacity: 0; transform: translate(-50%, -140%) scale(0.96);
+  transition: opacity 0.22s, transform 0.28s var(--ease-out);
+  backdrop-filter: blur(6px);
+}
+.museum-root .tip.is-on { opacity: 1; transform: translate(-50%, -150%) scale(1); }
+.museum-root .tip b { font-weight: 600; color: var(--paper-100); }
+.museum-root .tip i { font-style: normal; color: var(--paper-500); margin-left: 8px; font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em; }
+
+.museum-root .hud__bottom {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 20px;
+  padding: var(--hud-pad);
+  background: linear-gradient(0deg, rgba(4, 5, 6, 0.66) 0%, rgba(4, 5, 6, 0) 100%);
+}
+.museum-root .keys { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 11.5px; letter-spacing: 0.1em; color: var(--paper-500); }
+@media (max-width: 760px) { .museum-root .keys { display: none; }}
+
+.museum-root .progress {
+  position: relative; min-width: 200px; padding-top: 9px;
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.16em; color: var(--paper-400);
+  text-align: right;
+}
+.museum-root .progress::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px;
+  background: rgba(233, 227, 213, 0.14);
+}
+.museum-root .progress i {
+  position: absolute; left: 0; top: 0; height: 1px; width: 0%;
+  background: var(--cinnabar-hi);
+  transition: width 0.7s var(--ease-out);
+}/* ── 展品详情 ─────────────────────────────────────────────── */
+
+
+.museum-root .panel {
+  position: fixed; z-index: 30;
+  top: 0; right: 0; bottom: 0; width: min(430px, 92vw);
+  background: linear-gradient(180deg, rgba(8, 10, 12, 0.9), rgba(6, 7, 9, 0.94));
+  border-left: 1px solid rgba(233, 227, 213, 0.12);
+  backdrop-filter: blur(18px);
+  transform: translateX(104%);
+  transition: transform 0.75s var(--ease-out);
+  display: flex; flex-direction: column;
+}
+.museum-root .panel.is-open { transform: none; }
+.museum-root .panel__close {
+  position: absolute; top: 14px; right: 16px; z-index: 2;
+  width: 34px; height: 34px; border-radius: 50%;
+  font-size: 22px; line-height: 1; color: var(--paper-400);
+  border: 1px solid rgba(233, 227, 213, 0.14);
+  transition: color 0.2s, border-color 0.2s, transform 0.3s var(--ease-out);
+}
+.museum-root .panel__close:hover { color: var(--paper-100); border-color: var(--cinnabar); transform: rotate(90deg); }
+.museum-root .panel__scroll { overflow-y: auto; padding: 34px 30px 40px; scrollbar-width: thin; scrollbar-color: var(--ink-600) transparent; }
+
+.museum-root .p-kicker {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.24em; text-transform: uppercase;
+  color: var(--cinnabar-hi); margin-bottom: 12px;
+}
+.museum-root .p-kicker::after { content: ''; width: 34px; height: 1px; background: rgba(200, 64, 47, 0.5); }
+.museum-root .p-title {
+  margin: 0 0 8px; font-family: var(--brush); font-weight: 400;
+  font-size: 40px; line-height: 1.12; color: var(--paper-100); letter-spacing: 0.03em;
+}
+.museum-root .p-title.is-serif { font-family: var(--serif); font-weight: 700; font-size: 25px; line-height: 1.38; letter-spacing: 0.01em; }
+.museum-root .p-meta { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; color: var(--paper-500); margin-bottom: 20px; }
+.museum-root .p-rule { height: 1px; background: linear-gradient(90deg, rgba(233, 227, 213, 0.24), transparent); margin: 20px 0; }
+.museum-root .p-body { font-size: 14.5px; line-height: 1.95; color: var(--paper-300); white-space: pre-wrap; }
+.museum-root .p-poem {
+  font-family: var(--kai); font-size: 25px; line-height: 2.05; color: var(--paper-100);
+  white-space: pre-wrap; text-align: center; padding: 26px 0 18px;
+  letter-spacing: 0.06em;
+}
+.museum-root .p-poem-from { text-align: center; font-size: 13px; letter-spacing: 0.2em; color: var(--paper-400); padding-bottom: 6px; }
+.museum-root .p-img { margin: 0 0 18px; border: 1px solid rgba(233, 227, 213, 0.1); background: #000; }
+.museum-root .p-img img { display: block; width: 100%; height: auto; }
+.museum-root .p-link {
+  display: inline-flex; align-items: center; gap: 9px; margin-top: 22px;
+  padding: 10px 18px; font-size: 12.5px; letter-spacing: 0.18em;
+  color: var(--paper-100); border: 1px solid rgba(233, 227, 213, 0.22);
+  transition: background 0.3s, border-color 0.3s;
+}
+.museum-root .p-link:hover { background: var(--cinnabar); border-color: var(--cinnabar); color: #fff; }
+.museum-root .p-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; }
+.museum-root .p-tags span {
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.08em;
+  padding: 3px 8px; color: var(--paper-300);
+  border: 1px solid rgba(233, 227, 213, 0.14); border-radius: 2px;
+}
+.museum-root .p-h { margin: 24px 0 10px; font-size: 12px; letter-spacing: 0.3em; color: var(--paper-500); }
+.museum-root .p-list { margin: 0; padding: 0; list-style: none; }
+.museum-root .p-list li { position: relative; padding: 5px 0 5px 16px; font-size: 13.5px; line-height: 1.8; color: var(--paper-300); }
+.museum-root .p-list li::before { content: ''; position: absolute; left: 2px; top: 14px; width: 5px; height: 1px; background: var(--cinnabar); }
+.museum-root .p-kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13.5px; }
+.museum-root .p-kv dt { color: var(--paper-500); white-space: nowrap; }
+.museum-root .p-kv dd { margin: 0; color: var(--paper-200); }
+.museum-root .p-bar { display: grid; grid-template-columns: 118px 1fr 38px; align-items: center; gap: 10px; font-size: 12.5px; margin: 7px 0; }
+.museum-root .p-bar div { height: 2px; background: rgba(233, 227, 213, 0.12); }
+.museum-root .p-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--cinnabar-lo), var(--cinnabar-hi)); }
+.museum-root .p-bar em { font-style: normal; font-family: var(--mono); font-size: 10.5px; color: var(--paper-500); text-align: right; }
+.museum-root .p-nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 28px; padding-top: 18px; border-top: 1px solid rgba(233, 227, 213, 0.1); }
+.museum-root .p-nav button {
+  flex: 1; padding: 9px 10px; font-size: 12px; letter-spacing: 0.12em; color: var(--paper-400);
+  border: 1px solid rgba(233, 227, 213, 0.12);
+  transition: color 0.2s, border-color 0.2s;
+}
+.museum-root .p-nav button:hover { color: var(--paper-100); border-color: rgba(233, 227, 213, 0.32); }/* ── 地图 ─────────────────────────────────────────────────── */
+
+
+.museum-root .map {
+  position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
+  background: rgba(3, 4, 5, 0.78); backdrop-filter: blur(10px);
+  animation: fadein 0.4s var(--ease-out) both;
+}
+.museum-root .map[hidden] { display: none; }
+.museum-root .map__inner {
+  position: relative; width: min(980px, 94vw); max-height: 92vh;
+  padding: 26px 28px 22px;
+  background: rgba(9, 11, 13, 0.94);
+  border: 1px solid rgba(233, 227, 213, 0.14);
+}
+.museum-root .map__inner header { margin-bottom: 14px; }
+.museum-root .map__inner h2 { margin: 0; font-family: var(--brush); font-weight: 400; font-size: 34px; color: var(--paper-100); }
+.museum-root .map__inner header p { margin: 4px 0 0; font-size: 12px; letter-spacing: 0.2em; color: var(--paper-500); }
+.museum-root .map__close, .museum-root .modal__close {
+  position: absolute; top: 18px; right: 20px; width: 34px; height: 34px; border-radius: 50%;
+  font-size: 22px; color: var(--paper-400); border: 1px solid rgba(233, 227, 213, 0.14);
+  transition: color 0.2s, border-color 0.2s, transform 0.3s var(--ease-out);
+}
+.museum-root .map__close:hover, .museum-root .modal__close:hover { color: var(--paper-100); border-color: var(--cinnabar); transform: rotate(90deg); }
+.museum-root #mapCanvas { display: block; width: 100%; height: auto; cursor: pointer; }
+.museum-root .map__legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: 11.5px; color: var(--paper-500); }
+.museum-root .map__legend i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; vertical-align: -1px; }/* ── 说明 ─────────────────────────────────────────────────── */
+
+
+.museum-root .modal {
+  position: fixed; inset: 0; z-index: 45; display: grid; place-items: center;
+  background: rgba(3, 4, 5, 0.74); backdrop-filter: blur(8px);
+  animation: fadein 0.35s var(--ease-out) both;
+}
+.museum-root .modal[hidden] { display: none; }
+.museum-root .modal__inner {
+  position: relative; width: min(600px, 92vw); max-height: 88vh; overflow-y: auto;
+  padding: 32px 34px 28px;
+  background: rgba(9, 11, 13, 0.95);
+  border: 1px solid rgba(233, 227, 213, 0.14);
+}
+.museum-root .modal__inner h2 { margin: 0 0 20px; font-family: var(--brush); font-weight: 400; font-size: 36px; color: var(--paper-100); }
+.museum-root .helpGrid { display: grid; grid-template-columns: 64px 1fr; gap: 12px 18px; margin: 0; font-size: 13.5px; line-height: 1.75; }
+.museum-root .helpGrid dt { color: var(--cinnabar-hi); letter-spacing: 0.2em; font-size: 12px; padding-top: 2px; }
+.museum-root .helpGrid dd { margin: 0; color: var(--paper-300); }
+.museum-root .helpNote { margin: 22px 0 0; padding-top: 16px; border-top: 1px solid rgba(233, 227, 213, 0.1); font-size: 12.5px; line-height: 1.8; color: var(--paper-500); }/* ── 字幕 ─────────────────────────────────────────────────── */
+
+
+.museum-root .caption {
+  position: fixed; left: 50%; bottom: clamp(64px, 12vh, 120px); z-index: 25;
+  transform: translateX(-50%);
+  max-width: min(720px, 88vw); padding: 13px 26px 14px;
+  font-size: 15px; line-height: 1.85; letter-spacing: 0.06em; text-align: center;
+  color: var(--paper-100);
+  background: rgba(5, 6, 8, 0.66);
+  border-top: 1px solid rgba(233, 227, 213, 0.18);
+  border-bottom: 1px solid rgba(233, 227, 213, 0.18);
+  backdrop-filter: blur(10px);
+  opacity: 0; transition: opacity 0.7s var(--ease-out);
+}
+.museum-root .caption.is-on { opacity: 1; }
+.museum-root .caption[hidden] { display: none; }
+.museum-root .caption em { font-style: normal; color: var(--cinnabar-hi); }
+
+@media (prefers-reduced-motion: reduce) {
+  .museum-root .veil__ink { animation: none; }
+  .museum-root * { transition-duration: 0.01ms !important; }}/* ═══════════════════════════════════════════════════════════════
+   白天主题
+   3D 场景是亮的，界面跟着换成「墨字纸底」；详情面板、地图、说明、
+   提示条仍是深色底（它们自带底色，在亮场景里反而更清楚）。
+   ═══════════════════════════════════════════════════════════════ */
+
+
+
+.museum-root.is-day { background: var(--paper-200); }/* ── 载入帷幕：一张宣纸 ─────────────────────────────────────── */
+
+
+.museum-root.is-day .veil {
+  background: radial-gradient(120% 90% at 50% 40%, #f6f1e6 0%, #ebe5d7 55%, #ddd6c5 100%);
+}
+.museum-root.is-day .veil__ink {
+  background:
+    radial-gradient(38% 30% at 22% 78%, rgba(200, 64, 47, 0.07), transparent 70%),
+    radial-gradient(46% 36% at 78% 22%, rgba(20, 18, 14, 0.05), transparent 72%),
+    radial-gradient(60% 50% at 50% 110%, rgba(20, 18, 14, 0.05), transparent 70%);
+}
+.museum-root.is-day .veil__title { color: var(--ink-900); text-shadow: 0 0 60px rgba(20, 18, 14, 0.07); }
+.museum-root.is-day .veil__sub { color: var(--ink-600); }
+.museum-root.is-day .veil__bar { background: rgba(20, 18, 14, 0.14); }
+.museum-root.is-day .veil__hint { color: var(--ink-500); }
+.museum-root.is-day .veil__enter {
+  color: var(--ink-900);
+  border-color: rgba(20, 18, 14, 0.3);
+  background: rgba(20, 18, 14, 0.03);
+}
+.museum-root.is-day .veil__enter.is-ready:hover { color: #fff; }
+.museum-root.is-day .veil__note { color: var(--ink-500); }/* ── HUD：在亮场景上把「纸色字」整体换成「墨色字」 ─────────── */
+
+
+.museum-root.is-day .hud {
+  --paper-100: #14120f;
+  --paper-200: #1d1a15;
+  --paper-300: #37322a;
+  --paper-400: #575045;
+  --paper-500: #6f675a;
+  --hud-shade: rgba(240, 235, 224, 0.84);
+  --hud-line: rgba(20, 18, 14, 0.18);
+  --hud-chip: rgba(250, 247, 240, 0.6);
+  --hud-chip-hover: rgba(255, 253, 248, 0.94);
+}
+.museum-root.is-day .hud__top {
+  /* 场景可能是深色的（铜背板、碑、倒影），所以纸色底要够厚、够高，HUD 的墨字才始终读得出来 */
+  padding-bottom: calc(var(--hud-pad) + 22px);
+  background: linear-gradient(180deg, rgba(240, 235, 224, 0.95) 0%, rgba(240, 235, 224, 0.9) 62%, rgba(240, 235, 224, 0) 100%);
+}
+.museum-root.is-day .hud__bottom {
+  padding-top: calc(var(--hud-pad) + 18px);
+  background: linear-gradient(0deg, rgba(240, 235, 224, 0.95) 0%, rgba(240, 235, 224, 0.9) 62%, rgba(240, 235, 224, 0) 100%);
+}
+.museum-root.is-day .hud__room { border-color: var(--hud-line); }
+.museum-root.is-day .hud__roomIdx { color: var(--cinnabar); border-color: rgba(200, 64, 47, 0.55); }
+.museum-root.is-day .tool { background: var(--hud-chip); border-color: var(--hud-line); }
+.museum-root.is-day .tool:hover { background: var(--hud-chip-hover); border-color: rgba(20, 18, 14, 0.42); }
+.museum-root.is-day .tool.is-on { color: #fff; border-color: var(--cinnabar); background: var(--cinnabar); }
+.museum-root.is-day .hud kbd {
+  color: var(--paper-200);
+  background: rgba(20, 18, 14, 0.06);
+  border-color: var(--hud-line);
+}
+.museum-root.is-day .reticle {
+  background: rgba(20, 18, 14, 0.45);
+  box-shadow: 0 0 0 1px rgba(250, 247, 240, 0.55);
+}
+.museum-root.is-day .reticle.is-hot {
+  background: transparent;
+  box-shadow: 0 0 0 1.5px rgba(200, 64, 47, 0.95), 0 0 14px rgba(200, 64, 47, 0.35);
+}
+.museum-root.is-day .progress::before { background: var(--hud-line); }/* ── 鼠标锁定时的提示 ───────────────────────────────────────── */
+
+
+.museum-root .lockhint {
+  position: fixed; left: 50%; top: 50%; z-index: 22;
+  transform: translate(-50%, 34px);
+  padding: 7px 14px 8px; border-radius: 2px;
+  font-size: 12px; letter-spacing: 0.16em; white-space: nowrap;
+  color: var(--paper-100);
+  background: rgba(6, 7, 9, 0.7);
+  border: 1px solid rgba(233, 227, 213, 0.16);
+  backdrop-filter: blur(6px);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.35s;
+}
+.museum-root .lockhint.is-on { opacity: 1; }

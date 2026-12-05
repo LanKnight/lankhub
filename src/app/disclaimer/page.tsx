@@ -68,7 +68,7 @@ export default async function DisclaimerPage() {
     <ViewTransition enter="auto" exit="auto" default="none">
       <div className="min-h-screen bg-white">
         <div className="mx-auto max-w-2xl px-4 py-12 pb-24">
-          <BackLink fallbackHref="/" className="mb-8" />
+          <BackLink fallbackHref="/home" className="mb-8" />
 
           <div className="mb-10 text-center">
             <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gray-100">

@@ -37,8 +37,16 @@ export default function Navbar() {
   const user = session?.user
   const { show: showAnnouncement, unseen: announcementUnseen } = useAnnouncement()
 
+  /*
+   * 博物馆场景（首页 "/"）：2026-12 起访问站点先进墨境三维展厅。
+   * 此时顶栏只保留品牌字，右侧导航与账号入口全部隐藏（站长要求），
+   * 品牌字变成「场景开关」：在博物馆与站点首页之间切换。
+   */
+  const inMuseum = pathname === "/"
+  const logoHref = inMuseum ? "/home" : "/"
+
   const navLinks = [
-    { href: "/", label: "首页" },
+    { href: "/home", label: "首页" },
     { href: "/blog", label: "博客" },
     { href: "/resume", label: "简历" },
   ]
@@ -115,15 +123,27 @@ export default function Navbar() {
   )
 
   return (
-    <header className="site-navbar sticky top-0 z-50 bg-paper/90 backdrop-blur-md border-b border-gray-200">
+    <header
+      data-museum-nav={inMuseum ? "1" : undefined}
+      className={
+        inMuseum
+          ? "site-navbar fixed inset-x-0 top-0 z-50 text-paper/90"
+          : "site-navbar sticky top-0 z-50 bg-paper/90 backdrop-blur-md border-b border-gray-200"
+      }
+    >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
           <div className="flex items-center gap-1">
             <Link
-              href="/"
-              className="text-xl font-bold text-gray-900 hover:text-gray-600 transition-colors"
+              href={logoHref}
+              title={inMuseum ? "离开墨境，回到站点首页" : "进入墨境 · 三维展厅"}
+              className={
+                inMuseum
+                  ? "text-xl font-bold text-paper/85 transition-colors hover:text-paper"
+                  : "text-xl font-bold text-gray-900 hover:text-gray-600 transition-colors"
+              }
             >
-              lankHub
+              {inMuseum ? "lankHub · 墨境" : "lankHub"}
             </Link>
             <button
               type="button"
@@ -143,7 +163,7 @@ export default function Navbar() {
           </div>
 
           {/* 桌面端（后台页面也显示，站长要求保留） */}
-          <nav className="hidden md:flex items-center gap-8">
+          <nav className={inMuseum ? "hidden" : "hidden md:flex items-center gap-8"}>
             {navLinks.map((link) => (
                 <Link
                   key={link.href}
@@ -206,7 +226,7 @@ export default function Navbar() {
 
           {/* 移动端：右侧只留汉堡 */}
           <button
-            className="md:hidden p-2 text-gray-600 hover:text-gray-900"
+            className={inMuseum ? "hidden" : "md:hidden p-2 text-gray-600 hover:text-gray-900"}
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label="菜单"
             aria-expanded={menuOpen}

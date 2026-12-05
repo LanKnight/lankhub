@@ -23,6 +23,9 @@
 一个可以真正用起来的个人站点：写文章、收进合集、给读者评论、维护一份在线简历，
 再挂一个能在线试听的歌单（叫「清弦」）。样式是黑白水墨，没有广告、没有付费内容。
 
+**首页是一座可以走动的三维美术馆（墨境）**：文章、诗卷、相册与动态被摆进展厅里，
+用 WASD 行走、鼠标环顾、点击展品阅读；点左上角的 lankHub 可以在展馆与站点首页之间切换。
+
 线上地址：<https://www.lankhub.xyz>
 
 ## 功能
@@ -53,6 +56,13 @@
 - 简历、动态、歌单管理
 - 破坏性操作有确认：文章删除需手写标题，音乐与动态点一下确认
 
+**展厅（墨境）**
+
+- 三维展馆：Three.js 场景，8 个展厅（序厅 / 画廊 / 沙龙 / 诗卷 / 档案 / 时光廊 / 结局…）
+- 展品数据**运行时**从同一份数据库生成（/api/museum/content），发新内容后自动出现在馆里
+- 展品图直接复用站内上传图，不额外生成衍生图（服务器零额外开销）
+- 布局、地图导览、自动导览、环境音，全部在 src/museum/ 里，与站点风格共用一套水墨语汇
+
 ## 技术栈
 
 | 层 | 选型 |
@@ -62,6 +72,7 @@
 | 数据 | SQLite + Prisma 7 + better-sqlite3 |
 | 认证 | Auth.js v5（密码 + 邮箱验证码，JWT session） |
 | 编辑 | TipTap 3（含代码高亮、Mermaid 图表、图片上传压缩） |
+| 三维 | Three.js 0.187（首页「墨境」展馆，客户端动态加载） |
 | 邮件 | Resend HTTP API（直调，不引 SDK） |
 | 部署 | PM2 + Nginx + Let's Encrypt |
 
@@ -94,6 +105,7 @@ npm run dev            # http://localhost:3000
 ```
 src/
 ├── app/            # 页面与 API（app/blog、app/music、app/admin、app/api）
+├── museum/         # 墨境展馆：场景 / 展厅 / 交互 / 样式（Three.js，独立于 React 渲染）
 ├── components/     # 组件（editor / blog / music / layout …）
 ├── lib/            # 工具与领域逻辑（music/ 为播放解析与音源编排）
 └── generated/      # Prisma 客户端（不入库）

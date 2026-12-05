@@ -1,0 +1,134 @@
+{
+  "$comment": "墨境的数据与空间规则。这个文件是「数据」而不是代码：站点新增动态、诗、文章、图片、主题或合集之后，博物馆只需要重新同步（dev/build 会自动跑），不需要改任何前端代码。",
+
+  "source": {
+    "$comment": "站点目录（只读）。可用环境变量 LANKHUB_ROOT 覆盖；同步器按顺序试这些候选路径。",
+    "siteRoot": "../../lankhub",
+    "candidates": ["../../lankhub", "../../../lankhub", "D:/aboutWork/assignment/lankhub"],
+    "db": "dev.db",
+    "uploads": "data/uploads/images",
+    "heroDir": "public/images/home",
+    "topicsFile": "src/lib/photo-categories.ts",
+    "mottoFile": "src/components/home/HeroSection.tsx",
+    "subtitlesFile": "src/components/home/CyclingSubtitle.tsx",
+    "metaFile": "src/app/layout.tsx",
+    "siteUrl": "https://www.lankhub.xyz"
+  },
+
+  "images": {
+    "$comment": "两档 WebP：full 给摄影与灯箱，thumb 给屏幕与缩略图。",
+    "full": { "max": 1200, "quality": 86 },
+    "thumb": { "max": 512, "quality": 80 }
+  },
+
+  "copy": {
+    "$comment": "站点文案抓不到时的兜底值。抓得到就用站点自己的。",
+    "name": "墨境",
+    "subtitle": "阑客数字美术馆",
+    "siteName": "lankHub",
+    "footer": "记录成长，分享技术与生活",
+    "motto": "天行健，君子以自强不息",
+    "tagline": "码农 · 游戏玩家 · 生活记录者",
+    "tags": ["全栈开发", "云原生", "AI 探索者"],
+    "alias": "阑客",
+    "github": "https://github.com/LanKnight"
+  },
+
+  "hero": [
+    {
+      "id": "jianghu",
+      "file": "hero-jianghu.webp",
+      "title": "江湖",
+      "meta": "首页图景 · 水墨",
+      "body": "lankHub 首页的两幅图景之一。\n\n孤舟、远山、执壶的刀客与一面朱旗。留白处是水，也是雾。"
+    },
+    {
+      "id": "snow",
+      "file": "hero-snow.webp",
+      "title": "雪岭",
+      "meta": "首页图景 · 水墨",
+      "body": "lankHub 首页的两幅图景之二。\n\n雪压群山，一枝红梅探入画面。整座馆只用这一种红。"
+    }
+  ],
+
+  "rooms": [
+    {
+      "id": "threshold", "archetype": "threshold", "place": "north",
+      "title": "序厅", "en": "Threshold",
+      "blurb": "尽头只有一道门。走过去。"
+    },
+    {
+      "id": "atrium", "archetype": "atrium", "place": "hub",
+      "title": "中庭", "en": "Atrium",
+      "blurb": "天光自穹顶落下，墨池静默。"
+    },
+    {
+      "id": "photo", "archetype": "gallery", "place": "axis",
+      "sources": [{ "type": "moment", "topic": "photography" }],
+      "titleFrom": "topic", "suffix": "廊", "en": "Light",
+      "blurb": "{count} 帧光。雪、云海、菜地与落日。"
+    },
+    {
+      "id": "poetry", "archetype": "scrolls", "place": "axis",
+      "sources": [{ "type": "poem" }],
+      "title": "诗句", "en": "Verse",
+      "blurb": "{count} 幅卷轴，垂成一片纸的树林。"
+    },
+    {
+      "id": "archive", "archetype": "lightboxes", "place": "axis",
+      "sources": [{ "type": "article", "collection": "梗典卷宗" }],
+      "titleFrom": "collection", "en": "Archive",
+      "blurb": "{count} 份卷宗。梗从哪里来，又往哪里去。"
+    },
+    {
+      "id": "finale", "archetype": "finale", "place": "axis",
+      "title": "终章", "en": "Coda",
+      "blurb": "一个人，和他走过的路。"
+    },
+    {
+      "id": "code", "archetype": "terminals", "place": "wing", "side": "west",
+      "sources": [
+        { "type": "moment", "topic": "programming" },
+        { "type": "article", "collection": "技术开发" }
+      ],
+      "title": "码砚阁", "en": "Code",
+      "blurb": "屏幕亮着。工程在这里被拆开、重组。"
+    },
+    {
+      "id": "life", "archetype": "salon", "place": "wing", "side": "east",
+      "sources": [
+        { "type": "moment", "topics": ["coffee", "gaming", "sports"] },
+        { "type": "article", "collection": "日常生活分享" }
+      ],
+      "title": "闲酌 · 弈趣", "en": "Leisure",
+      "blurb": "胜负、闲事，和一些没用的快乐。"
+    }
+  ],
+
+  "fallback": {
+    "$comment": "站点出现规则里没写的主题 / 合集 / 无主题动态时，自动按这里生成房间。放在侧翼，主轴的结构（…→ 终章）保持不变。",
+    "topic": { "archetype": "gallery", "place": "wing", "suffix": "廊", "en": "Light" },
+    "collection": { "archetype": "lightboxes", "place": "wing", "en": "Archive" },
+    "moment": {
+      "id": "misc", "archetype": "salon", "place": "wing",
+      "title": "拾遗", "subtitle": "没有归类的片刻", "en": "Odds"
+    }
+  },
+
+  "plan": {
+    "$comment": "平面生成规则。length / width 可以是数字，也可以是 [最小, 每件增量, 上限]；最终值 = clamp(最小 + 每件 × 件数)。展品少的房间自动收窄，避免墙上稀稀拉拉。",
+    "door": { "w": 3.0, "h": 6.2 },
+    "gap": 2.0,
+    "atrium": { "apothem": 13, "height": 15 },
+    "threshold": { "width": 7.2, "length": 19, "height": 9 },
+    "sizes": {
+      "gallery":    { "width": [7.4, 0.3, 10.8], "height": 6.5, "length": [8, 1.7, 48] },
+      "scrolls":    { "width": 18,   "height": 11,  "length": [8, 0.66, 48] },
+      "lightboxes": { "width": [11, 0.35, 14], "height": 7.5, "length": [8, 1.6, 48] },
+      "terminals":  { "width": 21,   "height": 6.5, "length": [14, 0.6, 32] },
+      "salon":      { "width": 19,   "height": 6,   "length": [14, 0.6, 46] },
+      "finale":     { "width": 16,   "height": 9,   "length": [22, 0, 22] }
+    },
+    "wingSlots": ["hub", "axis"]
+  }
+}
