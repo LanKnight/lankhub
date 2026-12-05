@@ -384,7 +384,21 @@ function frame(now) {
 async function boot() {
   ui = new UI();
   ui.progress(0.04, '正在研墨…');
-  await loadFonts();
+  /*
+   * 字体是首访最慢的一段：三个中文字族加起来约 8MB，
+   * 这台服务器的出口带宽有限，固定文案会让人以为页面卡死。
+   * 这里改成每秒报时 + 说明，让访客知道「在动、还要多久、之后会快」。
+   */
+  const fontStartedAt = Date.now();
+  const fontTicker = setInterval(() => {
+    const sec = Math.round((Date.now() - fontStartedAt) / 1000);
+    if (sec >= 5) ui.progress(0.04, `正在研墨… ${sec}s（首次需下载字体，约半分钟）`);
+  }, 1000);
+  try {
+    await loadFonts();
+  } finally {
+    clearInterval(fontTicker);
+  }
   ui.progress(0.12, '正在铺纸…');
 
   // 1. 数据：清单是唯一的数据来源
