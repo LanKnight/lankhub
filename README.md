@@ -16,7 +16,7 @@
 
 </div>
 
-![lankHub 首页](docs/screenshots/home.webp)
+![墨境：三维展厅](docs/screenshots/museum.webp)
 
 ## 这是什么
 
@@ -99,6 +99,10 @@ npm run dev            # http://localhost:3000
 **清弦**：按歌手分组的卡片墙，封面与首数一目了然
 
 ![清弦歌单](docs/screenshots/music.webp)
+
+**站点首页（/home）**：点顶栏 lankHub 从展厅回到这里
+
+![站点首页](docs/screenshots/site-home.webp)
 
 ## 目录结构
 

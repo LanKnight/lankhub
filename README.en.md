@@ -16,7 +16,7 @@ An ink-wash styled personal site built end-to-end with Next.js 16.
 
 </div>
 
-![lankHub home](docs/screenshots/home.webp)
+![Museum: the walkable 3D halls](docs/screenshots/museum.webp)
 
 ## What it is
 
@@ -101,6 +101,10 @@ without them the site still runs (email features switch themselves off).
 **清弦**: artist-grouped cards with covers and track counts
 
 ![Playlist](docs/screenshots/music.webp)
+
+**Site home (/home)**: where the lankHub wordmark takes you from the museum
+
+![Site home](docs/screenshots/site-home.webp)
 
 ## Project layout
 
