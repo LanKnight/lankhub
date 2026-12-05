@@ -401,3 +401,53 @@ node maintenance/build.mjs --domain 你的域名
 | `pm2 stop next-app` | 停止服务 |
 | `pm2 delete next-app` | 删除服务 |
 
+
+---
+
+## 恢复演练（2026-12-05 做过一次）
+
+演练 = 用线上备份在本地把整站跑起来，逐表核对后清理。**不用碰线上**。
+
+### 发现的关键约束
+
+上传目录是**硬编码**的：
+
+```ts
+path.join(process.cwd(), "data", "uploads")   // src/app/api/images/[filename]/route.ts 等
+```
+
+没有环境变量可切。所以"起一个独立目录的实例去验证备份"这条路走不通，
+只能**就地覆盖**本地 `dev.db` 与 `data/uploads`（演练前先快照，结束后还原或按需保留）。
+
+### 演练步骤
+
+1. **线上打备份**：`npm run backup`（或运维 MCP 的 `ops_backup_now`）。
+   产物在服务器 `/root/lankhub/backups/lankhub-backup-<时间戳>.tar.gz`（约 118MB，
+   含 `db.sqlite` 一致快照 + `data.tar.gz` 上传文件 + `env.local` + `manifest.json`）。
+2. **拉到本机并校验 sha256**（约 0.4MB/s，117MB 需 3~5 分钟）。
+3. **快照本地现状**：`dev.db` 与 `data/uploads` 各复制一份到 `.drill/original/`。
+4. **铺入备份**：解包 → 覆盖 `dev.db` 与 `data/uploads`。
+5. **起实例**：`npx next start -p 3100`（避开 3000），用本地 `AUTH_SECRET` 签会话进后台。
+6. **核对**：`manifest.json` 里的行数 / 本地库 / 线上库三方对比（见下表口径），
+   页面状态码、抽查图片、后台列表。
+7. **清理**：停实例、释放端口、删除 `.drill`。
+
+### 核对口径（2026-12-05 实测结果全绿）
+
+| 表 | 结果 |
+| --- | --- |
+| Article / Collection / Song | 24 / 3 / 127，三方一致 |
+| Moment / MomentImage | 112 / 181，三方一致 |
+| Photo / Poem / User / Comment | 62 / 31 / 3 / 1，三方一致 |
+
+附加检查：备份库 `integrity_check: ok`（17 张表）、528 个上传文件就位、
+`/` `/blog` `/blog/moments` `/music` `/resume` `/admin/*` 全 200、
+`/api/images/<任一线上图片>` 能正常返回字节。
+
+### 真故障时怎么做
+
+```bash
+# 服务器上，回到某个备份（会先自动备份现状，再停服恢复）
+ops_rollback confirm=true id=<备份id>            # 整站（代码 + 数据）
+ops_rollback confirm=true id=<备份id> mode=data  # 只回数据，不动代码
+```
