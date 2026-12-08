@@ -5,6 +5,48 @@
 
 ---
 
+## 日常部署：本机构建 + 上传产物（2026-12 起）
+
+```bash
+npm run deploy        # 本机 build → 打包 → 上传 → 原子换名 → 重启 → 健康检查
+npm run deploy:dry    # 只做本地打包与校验，不上传
+```
+
+脚本是 `scripts/deploy-upload.mjs`。它会：
+
+1. 检查工作区干净（避免部署未提交的代码），在本机 `npm run build`，还原被 Next 改写的 `tsconfig.json`
+2. 打包 `.next`（排除 `cache`/`dev`，约 70MB），算 sha256
+3. `scp` 上传 → 服务器校验哈希 → 解到 `.next-incoming`
+4. 原子换名：`.next` → `.next-old`，新目录 → `.next`，`pm2 restart next-app`
+5. 连续探测 `127.0.0.1:3000` 直到 200；**失败自动回滚**到 `.next-old`
+6. 成功保留 `.next-old`（下次部署前自动清理），删除上传包
+
+服务器上**不做构建**。配置用环境变量覆盖：`LANKHUB_SSH`、`LANKHUB_SSH_KEY`、`LANKHUB_APP_DIR`。
+
+### 为什么不再在服务器上构建（2026-12-08 事故）
+
+那台机器是 2 核 3.5G。把 three.js + 四个中文字体包一起 `next build` 时，
+内存与 CPU 被打满、进入交换抖动，结果是：
+
+- 站点 HTTP 超时约 30 分钟
+- SSH 连 banner 都发不出来（TCP 能建连，但 sshd 抢不到 CPU）
+- 端口 80/443 能连接、TLS 甚至能完成（nginx 活着），但上游 Node 不回话
+- 最后只能重启恢复
+
+`npm run update`（服务器构建）保留为**应急手段**，且要求先确认内存与负载；
+日常一律走 `npm run deploy`。
+
+### 重启后要检查的三件事（这次学到的）
+
+1. **PM2 是否被拉起**：`pm2 list`。若为空，`pm2 resurrect`；
+   并确认开机自启已配置（`systemctl is-enabled pm2-root` 应为 enabled，
+   没有就 `pm2 save && pm2 startup systemd -u root --hp /root`）。
+2. **是否有半截构建**：`.next-new` 没有 `BUILD_ID` 就是没建完，删掉即可；
+   同时 `git checkout -- tsconfig.json` 还原被构建改脏的文件。
+3. **swap 是否存在**：`swapon --show`。这台机器已加 2G `/swapfile`（写进 `/etc/fstab`）。
+
+---
+
 ## 生产部署（自托管 Linux）
 
 以下是在 Linux 服务器上从零部署的完整流程。

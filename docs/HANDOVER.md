@@ -95,13 +95,21 @@ Auth.js v5（密码 + 邮箱验证码，JWT）；TipTap 3 编辑器；PM2 + Ngin
 
 ## 5. 部署
 
-`npm run update` = 备份 → git pull → npm ci → db migrate → **原子构建** → 重启。
+**日常一律用 `npm run deploy`（本机构建 + 上传产物，服务器零构建）。**
+它会在本机 build、打包 `.next`（约 70MB）、上传、校验 sha256、原子换名、
+重启、健康检查，失败自动回滚。详见 [DEPLOY.md](./DEPLOY.md)。
 
-构建脚本会把产物先放到 `.next-new`，成功后才停服换名 ——
-**不要改回"直接 build 正在服务的 .next"**，那会在构建的几十秒里让线上
-`ChunkLoadError`（2026-11-22 真实事故）。
+为什么会变成这样：2026-12-08 在 2 核 3.5G 的服务器上直接 `next build`
+（three.js + 四个中文字体包）→ 内存/CPU 打满、交换抖动 → 站点与 SSH 一起
+假死约 30 分钟，只能重启。机器已加 2G swap，但那只缓冲，不改方案。
 
-细节见 [DEPLOY.md](./DEPLOY.md)。
+应急手段（尽量别用）：`npm run update` = 备份 → git pull → npm ci → db migrate →
+构建 → 重启；MCP 的 `ops_deploy` 走的也是这条。它仍会把产物先建到 `.next-new`，
+成功才停服换名 —— 但构建本身就可能把整机拖垮。
+
+**重启后的三件事**：`pm2 list` 是否为空（空则 `pm2 resurrect`）、
+`.next-new` 是否是半截（无 `BUILD_ID` 就删）、`swapon --show` 是否有 swap。
+开机自启已配好（`pm2-root: enabled`），但历史证明它曾经缺失，值得复查。
 
 ---
 

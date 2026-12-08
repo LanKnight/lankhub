@@ -49,7 +49,9 @@
     "ui:check": "node scripts/ui-check.mjs",
     "ui:p1": "node scripts/ui-p1-check.mjs",
     "ui:settings": "tsx scripts/settings-ui-check.mts",
-    "db:state": "tsx scripts/db-state.mts"
+    "db:state": "tsx scripts/db-state.mts",
+    "deploy": "node scripts/deploy-upload.mjs",
+    "deploy:dry": "node scripts/deploy-upload.mjs --dry"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
