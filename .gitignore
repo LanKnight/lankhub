@@ -89,3 +89,6 @@ scripts/_app.log
 # 提交信息草稿（临时文件，不该入库）
 .commitmsg*.tmp
 
+
+# 部署临时产物（本机构建打包用）
+.deploy/
