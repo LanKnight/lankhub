@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import {
   Builder, materials, faceY, floorPool, wallPool, shell, dressDoors, titleWall, hangWalls, packWall,
-  portalBreath,
+  wallFreeSpans, portalBreath,
 } from './common.js';
 import { framedPhoto, textCard } from '../exhibits.js';
-import { itemImage, itemMeta, itemBody } from '../../data/manifest.js';
+import { itemImage, itemImages, itemMeta, itemBody } from '../../data/manifest.js';
 import { cnCount } from '../../core/cn.js';
 
 export function build(ctx, R, items) {
@@ -48,12 +48,26 @@ export function build(ctx, R, items) {
   const ROWS = 2;
 
   const hung = [];
+  /*
+   * 沿「可用墙段」分段打包：侧翼房间的门可能开在挂画的那面墙上
+   * （例如拾遗的门就在捕光廊的东墙），整段墙直接打包会让画框压住门口。
+   */
   const hang = (wall, list) => {
-    const { placed, used } = packWall(list, wall.len - 3, wallH, {
-      maxW: 2.1, rowH: 1.35,
-      sizeOf: (it) => { const im = itemImage(it); return im ? im.w / im.h : 1.5; },
-    });
-    for (const p of placed) hung.push({ wall, ...p });
+    const segs = wallFreeSpans(R, wall, 1.5, 0.75);
+    const rest = list.slice();
+    let used = 0;
+    for (const [s, e] of segs) {
+      if (!rest.length) break;
+      const segLen = e - s;
+      if (segLen < 1.6) continue;
+      const { placed, used: u } = packWall(rest, segLen, wallH, {
+        maxW: 2.1, rowH: 1.35,
+        sizeOf: (it) => { const im = itemImage(it); return im ? im.w / im.h : 1.5; },
+      });
+      for (const p of placed) hung.push({ wall, ...p, dist: s + p.px });
+      rest.splice(0, u);
+      used += u;
+    }
     return used;
   };
   // 容量按最大画幅估（保守），这样打包时不会多出第三行而被丢掉
@@ -77,21 +91,26 @@ export function build(ctx, R, items) {
     if (usedFar < onFar.length) console.warn(`[${R.id}] 墙面放不下，${onFar.length - usedFar} 件没有展出`);
   }
 
-  for (const { wall, item, px, py, w, aspect } of hung) {
-    const [x, z] = wall.pos(px / (wall.len - 3), inset);
+  for (const p of hung) {
+    const { wall, item, px, py, w, aspect } = p;
+    const dist = typeof p.dist === 'number' ? p.dist : px / (wall.len - 3) * wall.len;
+    const [x, z] = wall.pos(wall.len ? dist / wall.len : 0, inset);
     const y = y0 + (py - wallH / 2);
     const im = itemImage(item);
+    // 多图动态：一个画框里拼成「接触印相」（沙龙墙密，一件展品不能占两个框）
+    const all = itemImages(item);
+    const sheet = all.length > 1 ? { urls: all.map((x) => x.src), aspect } : null;
     const ex = im
       ? framedPhoto({
         image: im.src, aspect, width: w,
         title: item.title, meta: itemMeta(item), body: itemBody(item) || '（无题记）',
-        room: R.id, data: item, url: item.url, mat: false, glow: 0.68,
+        room: R.id, data: item, url: item.url, mat: false, glow: 0.68, sheet,
       })
       : textCard({ item, width: w, aspect: 1.5, room: R.id });
     ex.group.position.set(x, y, z);
     ex.group.rotation.y = faceY(wall.nx, wall.nz);
     g.add(ex.group);
-    const [vx, vz] = wall.pos(px / (wall.len - 3), inset + Math.max(1.8, w * 0.95));
+    const [vx, vz] = wall.pos(wall.len ? dist / wall.len : 0, inset + Math.max(1.8, w * 0.95));
     ex.viewPos = new THREE.Vector3(vx, 1.62, vz);
     ex.viewLook = new THREE.Vector3(x, y, z);
     ex.fov = 38;

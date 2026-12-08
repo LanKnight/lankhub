@@ -185,6 +185,93 @@ export function wallU(R, wall, x, z) {
  * @returns {{placed: Array<{item:any, px:number, py:number, w:number, h:number}>, used:number}}
  *          px 从墙的左端量起，py 从挂画区底边量起；放不下的返回 used < items.length
  */
+/**
+ * 一面墙上的门洞区间（沿墙距离，单位米；pad 为额外让开的余量）。
+ *
+ * 房间的门不一定只在「进门那面墙」：侧翼房间是从主轴房间的东西墙接出去的，
+ * 所以挂画的那面墙上也可能有一道门。挂画/摆灯箱前必须把这些区间让开，
+ * 否则就会出现「相框把门挡住」。
+ */
+export function wallDoorSpans(R, wall, pad = 0.6) {
+  const spans = [];
+  for (const d of R.doors || []) {
+    if (d.side !== wall.side) continue;
+    const dist = wallU(R, wall, d.door.x, d.door.z) * wall.len;
+    spans.push([dist - DOOR.w / 2 - pad, dist + DOOR.w / 2 + pad]);
+  }
+  return spans.sort((a, b) => a[0] - b[0]);
+}
+
+/** 一面墙上能挂东西的区段：扣掉首尾 margin 与所有门洞。 */
+export function wallFreeSpans(R, wall, margin = 1.5, pad = 0.6, minLen = 1.4) {
+  let segs = [[margin, wall.len - margin]];
+  for (const [a, b] of wallDoorSpans(R, wall, pad)) {
+    const next = [];
+    for (const [s, e] of segs) {
+      if (b <= s || a >= e) { next.push([s, e]); continue; }
+      if (a > s) next.push([s, Math.max(s, a)]);
+      if (b < e) next.push([Math.min(e, b), e]);
+    }
+    segs = next;
+  }
+  return segs.filter(([s, e]) => e - s >= minLen);
+}
+
+/**
+ * 沿一面墙排布宽度不一的展品，自动跳过门洞。
+ * @param {number[]} widths 每件的宽度（米）
+ * @returns {Array<{index:number, dist:number}>} dist 是沿墙距离（米），index 与 widths 对应
+ */
+export function layoutOnWall(R, wall, widths, { margin = 1.5, gap = 0.8, doorPad = 0.6 } = {}) {
+  const segs = wallFreeSpans(R, wall, margin, doorPad);
+  const out = [];
+  if (!segs.length || !widths.length) return out;
+
+  const totalLen = segs.reduce((a, [s, e]) => a + (e - s), 0);
+  // 按各段长度比例分配件数（保持展品顺序），最后一段兜底
+  const counts = segs.map(() => 0);
+  let remaining = widths.length;
+  segs.forEach(([s, e], i) => {
+    if (i === segs.length - 1) { counts[i] = remaining; remaining = 0; return; }
+    const share = Math.round(remaining * ((e - s) / totalLen));
+    counts[i] = Math.max(0, Math.min(remaining, share));
+    remaining -= counts[i];
+  });
+
+  let idx = 0;
+  segs.forEach(([s, e], i) => {
+    const n = counts[i];
+    if (!n) return;
+    const items = widths.slice(idx, idx + n);
+    idx += n;
+    const sumW = items.reduce((a, w) => a + w, 0);
+    // 段内先按理想间距居中；放不下就压缩间距（最小 0.15），实在放不下仍居中并告警
+    let g2 = gap;
+    const ideal = sumW + gap * Math.max(0, n - 1);
+    if (ideal > e - s) g2 = Math.max(0.15, (e - s - sumW) / Math.max(1, n - 1));
+    const runW = sumW + g2 * Math.max(0, n - 1);
+    const pad = Math.max(0, (e - s - runW) / 2);
+    let cursor = s + pad;
+    items.forEach((w, k) => {
+      out.push({ index: idx - n + k, dist: cursor + w / 2 });
+      cursor += w + g2;
+    });
+  });
+
+  // 舍入导致的剩余件：塞进最长那段的末尾
+  if (idx < widths.length) {
+    const [s, e] = segs.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a));
+    let cursor = e - 0.05;
+    for (let k = idx; k < widths.length; k++) {
+      out.push({ index: k, dist: cursor - widths[k] / 2 });
+      cursor -= widths[k] + gap;
+    }
+    if (cursor < s) console.warn(`[layout] 墙面不足，${widths.length - idx} 件可能与门洞重叠`);
+  }
+
+  return out.sort((a, b) => a.index - b.index);
+}
+
 export function packWall(items, wallLen, wallH, { maxW = 2.1, rowH = 1.35, gap = 0.26, sizeOf = null } = {}) {
   const sized = items.map((item) => {
     const aspect = sizeOf ? sizeOf(item) : 1.5;

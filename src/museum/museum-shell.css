@@ -6,22 +6,53 @@
  */
 
 /*
- * 站点顶栏高 4rem、z-50；博物馆 HUD 是 z-20。
- * ① 顶栏会把 HUD 的顶行压住 → 整体下移一个顶栏高度。
- *    用 html[data-museum] 提高特异性：museum.css 是在 main.js 里动态引入的，
- *    加载顺序晚于本文件，同特异性会被它覆盖回去（实测过一次）。
+ * 站点顶栏与博物馆 HUD 顶栏**合并成一行**（2026-12 改）。
+ *
+ * 之前是两行：透明顶栏（64px）压在上面，HUD 顶行被我下移 4rem 让位，
+ * 结果「lankHub · 墨境」和「展厅名 / 工具组」分成两行，中间还隔着一条
+ * 透明带，视觉上像两块拼在一起。
+ *
+ * 现在：HUD 顶行回到 top:0；站点顶栏铺在同一行上、且 pointer-events:none，
+ * 只有品牌字可点 —— 于是 logo 在左、展厅名居中、工具组在右，是真的"一条"。
  */
 html[data-museum="1"] .museum-root .hud__top {
-  top: 4rem;
+  top: 0;
+}
+
+/* 顶栏本身不挡点击（否则它会盖住 HUD 的导览/地图/声音/说明） */
+html[data-museum="1"] header.site-navbar {
+  pointer-events: none;
+}
+
+/* 只有品牌字（场景开关）可点 */
+html[data-museum="1"] header.site-navbar a {
+  pointer-events: auto;
 }
 
 /*
- * ② 顶栏的品牌字（lankHub · 墨境）本身就是入口，博物馆自己的品牌块
- *    （墨境 / 阑客数字美术馆）会和它叠在一起。嵌入式场景下只留站点那个：
- *    它承担"点一下离开墨境"的职责，位置也更符合访客预期。
+ * 顶栏内边距与 HUD 的 --hud-pad（clamp(12px, 2vw, 28px)）对齐，
+ * 这样 logo 的左边距与工具组的右边距一致，看起来是一条完整的栏。
+ */
+html[data-museum="1"] header.site-navbar > div {
+  max-width: none;
+  padding-left: clamp(12px, 2vw, 28px);
+  padding-right: clamp(12px, 2vw, 28px);
+}
+
+/* logo 与工具按钮同高（工具按钮约 40px），垂直居中对齐 */
+html[data-museum="1"] header.site-navbar > div > div {
+  height: clamp(44px, 8vh, 64px);
+}
+
+/*
+ * 博物馆里隐藏站点自己的品牌块（HUD 原有的），避免两个品牌叠一起；
+ * 站点顶栏的品牌字承担品牌与「离开墨境」两个职责。
  */
 html[data-museum="1"] .museum-root .hud__brand {
-  display: none;
+  /* 用 visibility 而不是 display:none：
+     它占着 grid 的第一列（1fr），换成 display:none 会让「展厅名」掉到最左边，
+     工具组也跟着跑到中间 —— 实测过一次。 */
+  visibility: hidden;
 }
 
 /*
@@ -40,11 +71,30 @@ html[data-museum="1"] .back-to-top {
   display: none;
 }
 
-/*
- * 顶栏在博物馆里是"浮"在暗场上的：只要那一行字，
- * 不要纸底、不要分割线（Navbar 已按 inMuseum 切到透明 + 浅色字）。
- */
+/* 顶栏在博物馆里是"浮"在暗场上的：只要那一行字，不要纸底、不要分割线 */
 html[data-museum="1"] header.site-navbar {
   border-bottom: 0;
   backdrop-filter: none;
+}
+
+/* 多图展品的详情面板：图片按两列网格排，避免长条单列把面板拉得很长 */
+.museum-root .p-imgs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 18px;
+}
+
+.museum-root .p-imgs img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid rgba(233, 227, 213, 0.1);
+  background: #000;
+}
+
+@media (max-width: 520px) {
+  .museum-root .p-imgs {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

@@ -198,13 +198,48 @@ export function scrollTexture(poem, { w = 512, h = 1536 } = {}) {
   g.fillStyle = 'rgba(184,151,104,0.55)';
   g.fillRect(0, mount, w, 2); g.fillRect(0, h - mount - 2, w, 2);
 
-  const lines = poem.body.split('\n').map((s) => s.trim()).filter(Boolean);
-  const longest = Math.max(...lines.map((l) => [...l].filter((ch) => !VERT_PUNCT.has(ch)).length));
+  /*
+   * 竖排文字的排版：字号要同时满足三个约束 —— 单列高度、**总列宽**、以及视觉上限。
+   *
+   * 原来的算法只算了前两个（最长一行 + 高度），没算列数：
+   * 四句五言（4 列 × 5 字）会算出 123px 的字号、175px 的列距，
+   * 四列总宽 525px 直接超出 512px 的画布，首列被画到纸外 —— 也就是
+   * 「诗句内容超出界面」的根因。这里补上列宽约束，并在放不下时把长行拆成多列。
+   */
+  const rawLines = poem.body.split('\n').map((s) => s.trim()).filter(Boolean);
   const innerH = h - mount * 2 - h * 0.1;
-  const size = Math.min(w * 0.24, (innerH / (longest + 0.6)) / 1.1, 132);
+  const innerW = w * 0.84;
+  const signCols = poem.author || poem.work ? 1 : 0;
+
+  /** 按每列最多 maxChars 字切列，并算出能同时满足高/宽的字体大小 */
+  function fit(maxChars) {
+    const lines = [];
+    for (const line of rawLines) {
+      const chars = [...line];
+      if (chars.length <= maxChars) lines.push(line);
+      else for (let i = 0; i < chars.length; i += maxChars) lines.push(chars.slice(i, i + maxChars).join(''));
+    }
+    const longest = Math.max(1, ...lines.map((l) => [...l].filter((ch) => !VERT_PUNCT.has(ch)).length));
+    const nCols = lines.length + signCols;
+    const byH = innerH / (longest + 0.6) / 1.1;
+    const byW = innerW / Math.max(1, (nCols - 0.15) * 1.42);
+    const size = Math.min(w * 0.24, byH, byW, 132);
+    return { lines, size };
+  }
+
+  // 先按 24 字一列排；字号掉到 24px 以下就继续拆列（最多拆到 6 字），换取可读性
+  let maxChars = 24;
+  let fitted = fit(maxChars);
+  while (fitted.size < 24 && maxChars > 6) {
+    maxChars -= 2;
+    fitted = fit(maxChars);
+  }
+  const { lines, size } = fitted;
+
   const colGap = size * 1.42;
   const nCols = lines.length;
-  const blockW = (nCols - 1) * colGap;
+  // 块宽含落款那一列，保证整块（含落款与朱印）都在纸内
+  const blockW = Math.max(0, nCols - 1 + signCols) * colGap;
   const startX = w / 2 + blockW / 2;         // first column on the right
   const topY = mount + h * 0.06 + size * 0.5;
 

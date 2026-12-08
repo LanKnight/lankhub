@@ -5,11 +5,11 @@
 import * as THREE from 'three';
 import {
   Builder, materials, faceY, floorPool, wallPool, shell, dressDoors, titleWall, hangWalls, wallU, DOOR,
-  portalBreath,
+  layoutOnWall, portalBreath,
 } from './common.js';
 import { lightShaft } from '../arch.js';
 import { framedPhoto, textCard } from '../exhibits.js';
-import { itemImage, itemMeta, itemBody } from '../../data/manifest.js';
+import { itemImage, itemImages, itemMeta, itemBody } from '../../data/manifest.js';
 import { cnCount } from '../../core/cn.js';
 
 export function build(ctx, R, items) {
@@ -61,37 +61,75 @@ export function build(ctx, R, items) {
   else ctx.walk.block(cx - bench / 2 - 0.3, cx + bench / 2 + 0.3, cz - 0.8, cz + 0.8);
 
   /* ── hang the pictures, half per side wall ───────────────────── */
-  // 往远端偏一点：站在门口时，离门太近的画在视野之外
+  /*
+   * 2026-12 两处修改：
+   *  1. 多图动态/相册：主框挂第一张，其余（最多 3 张）做成小副框挂在右侧，
+   *     视觉上像美术馆的"组照"；副框不注册为展品，点主框进同一详情。
+   *  2. 避让门洞：侧翼房间的门可能开在这两面墙上（捕光廊东墙就是通往拾遗的门），
+   *     用 layoutOnWall 先把可用墙段算出来，再沿段居中排布。
+   */
   const shown = items.filter((it) => itemImage(it));
   const perWall = Math.max(1, Math.ceil(shown.length / 2));
-  const margin = 2.6, span = Math.max(1, L - margin * 2);
+  const margin = 2.6;
+
+  /** 把一件展品展开成「主框 + 副框」的簇 */
+  const clusterOf = (it) => {
+    const imgs = itemImages(it);
+    const main = imgs[0];
+    const aspect = Math.max(0.5, main.w / main.h);
+    const width = aspect > 1.45 ? 2.5 : aspect > 1.05 ? 2.1 : 1.72;
+    const extras = imgs.slice(1, 4);
+    const extraW = Math.min(1.15, Math.max(0.72, width * 0.46));
+    const extraGap = 0.14;
+    const clusterW = width + extras.length * (extraW + extraGap);
+    return { it, imgs, main, aspect, width, extras, extraW, extraGap, clusterW };
+  };
+
   const hangOn = (wall, list) => {
-    list.forEach((it, k) => {
-      const img = itemImage(it);
-      const aspect = img.w / img.h;
-      const width = aspect > 1.45 ? 2.5 : aspect > 1.05 ? 2.1 : 1.72;
-      const h = width / aspect;
+    const entries = list.map(clusterOf);
+    const placed = layoutOnWall(R, wall, entries.map((e) => e.clusterW), { margin, gap: 0.95, doorPad: 0.75 });
+    placed.forEach((p) => {
+      const e = entries[p.index];
+      if (!e) return;
       const y = 2.02;
-      const dist = margin + span * (0.25 + 0.75 * (k + 0.5) / perWall);
-      const [x, z] = onWall(wall, dist, 0.42);
+      const left = p.dist - e.clusterW / 2;
+
+      // 主框：注册为展品（可点、有灯池）
+      const mainDist = left + e.width / 2;
+      const [x, z] = onWall(wall, mainDist, 0.42);
       const ex = framedPhoto({
-        image: img.src, aspect, width,
-        title: it.title, meta: itemMeta(it), body: itemBody(it) || '（无题记）',
-        room: R.id, data: it,
+        image: e.main.src, aspect: e.aspect, width: e.width,
+        title: e.it.title, meta: itemMeta(e.it), body: itemBody(e.it) || '（无题记）',
+        room: R.id, data: e.it,
       });
       ex.group.position.set(x, y, z);
       ex.group.rotation.y = faceY(wall.nx, wall.nz);
       g.add(ex.group);
-      const [vx, vz] = onWall(wall, dist, 2.7);
+      const [vx, vz] = onWall(wall, mainDist, 2.7);
       ex.viewPos = new THREE.Vector3(vx, 1.62, vz);
       ex.viewLook = new THREE.Vector3(x, y, z);
       ex.fov = 40;
       ctx.add(ex);
-      // the lamp's footprint on the wall and the floor
-      const [wx, wz] = onWall(wall, dist, 0.41);
-      g.add(wallPool(wx, y, wz, width * 1.9, h * 2.2, wall.side, { color: 0xfff0d6, opacity: 0.2 }));
-      const [fx, fz] = onWall(wall, dist, 1.3);
-      g.add(floorPool(fx, fz, alongZ ? 3.0 : 4.2, alongZ ? 4.2 : 3.0, { color: 0xffe8c8, opacity: 0.14 }));
+
+      // 副框：同属这一件展品的其余照片，纯展示（不进展品注册表，避免导览重复）
+      e.extras.forEach((im, k) => {
+        const extraDist = left + e.width + e.extraGap * (k + 1) + e.extraW * (k + 0.5);
+        const aspect2 = Math.max(0.5, im.w / im.h);
+        const sub = framedPhoto({
+          image: im.src, aspect: aspect2, width: e.extraW,
+          title: e.it.title, meta: '', body: '', room: R.id, data: e.it, mat: false,
+        });
+        const [sx, sz] = onWall(wall, extraDist, 0.42);
+        sub.group.position.set(sx, y, sz);
+        sub.group.rotation.y = faceY(wall.nx, wall.nz);
+        g.add(sub.group);
+      });
+
+      // 灯池按整簇宽度打
+      const [wx, wz] = onWall(wall, p.dist, 0.41);
+      g.add(wallPool(wx, y, wz, e.clusterW * 1.7, Math.max(2.6, e.width / e.aspect * 1.2) * 2.0, wall.side, { color: 0xfff0d6, opacity: 0.2 }));
+      const [fx, fz] = onWall(wall, p.dist, 1.3);
+      g.add(floorPool(fx, fz, alongZ ? 3.2 : 4.6, alongZ ? 4.6 : 3.2, { color: 0xffe8c8, opacity: 0.14 }));
     });
   };
   hangOn(wallA, shown.slice(0, perWall));

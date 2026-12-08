@@ -19,7 +19,7 @@
 import { SOURCE_DISCLAIMER } from "@/lib/music/sources"
 
 /** 公告版本：改动它会让大家重新看到一次公告（建议用日期） */
-export const ANNOUNCEMENT_VERSION = "2026-12-06"
+export const ANNOUNCEMENT_VERSION = "2026-12-08"
 
 /** localStorage 的键：只存"看过的版本号"一个字符串 */
 export const ANNOUNCEMENT_STORAGE_KEY = "lankhub.announcement.seen"
@@ -45,7 +45,7 @@ export interface Announcement {
 
 export const ANNOUNCEMENT: Announcement = {
   version: ANNOUNCEMENT_VERSION,
-  updatedAt: "2026-12-06",
+  updatedAt: "2026-12-08",
   title: "欢迎来到 lankHub",
   lead: "这是一个人的长期笔记：记录成长，也分享技术与生活。站点有较大改动时，这里会更新一次。",
   sections: [
@@ -62,8 +62,8 @@ export const ANNOUNCEMENT: Announcement = {
       title: "最近更新",
       // 最多两条，直接写内容，不加「本次/上次」前缀（规则见文件顶部注释）
       list: [
-        "首页进了墨境：网站现在先开一座可以走动的三维展厅，点左上角的 lankHub 在展厅与站点之间切换",
-        "展厅里的展品来自站内文章、诗卷、相册与动态，新内容会自己出现在馆里",
+        "墨境细节修了一轮：展厅信息与顶栏并成一行、多图动态在画框里能看到全部照片、诗句不再画到卷轴外面",
+        "捕光廊通往拾遗的门口空出来了：挂画会自动避开门口",
       ],
     },
   ],

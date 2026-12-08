@@ -125,6 +125,19 @@ export function itemImage(item, thumb = false) {
   return { src: thumb ? im.thumb : im.src, w: im.w, h: im.h, aspect: im.w / im.h };
 }
 
+/** 展品的全部图片（没有则为空数组）。多图动态在展厅里做主框 + 副框，面板里全列。 */
+export function itemImages(item, thumb = false) {
+  const list = [];
+  for (const im of item.images || []) {
+    if (!im || !im.src) continue;
+    list.push({ src: thumb ? im.thumb : im.src, w: im.w, h: im.h, aspect: im.w / im.h });
+  }
+  if (!list.length && item.cover) {
+    list.push({ src: thumb ? item.cover.thumb : item.cover.src, w: item.cover.w, h: item.cover.h, aspect: item.cover.w / item.cover.h });
+  }
+  return list;
+}
+
 /** 展品正文的纯文本（没有则用摘要）。 */
 export function itemBody(item) {
   return item.text || item.summary || '';

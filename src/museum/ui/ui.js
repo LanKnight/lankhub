@@ -1,6 +1,6 @@
 // HUD, detail panel, map and captions. Everything shown here comes from the
 // manifest and the generated plan — no topic names, no counts, no room lists.
-import { itemKicker, itemMeta, itemBody, itemImage } from '../data/manifest.js';
+import { itemKicker, itemMeta, itemBody, itemImage, itemImages } from '../data/manifest.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -131,16 +131,14 @@ export class UI {
       h += `<div class="p-kicker">${esc(kicker)}</div>`;
       h += `<h2 class="p-title">${esc(ex.title)}</h2>`;
       h += `<div class="p-meta">${esc(d ? itemMeta(d) : ex.meta)}</div>`;
-      const im = d ? itemImage(d) : null;
-      if (im) h += `<figure class="p-img"><img src="${im.src}" alt="${esc(ex.title)}" loading="lazy"></figure>`;
+      h += this.imageBlock(d, ex.title);
       h += `<div class="p-body">${esc(d ? itemBody(d) || '（无题记）' : ex.body)}</div>`;
       if (d?.url) h += `<a class="p-link" href="${d.url}" target="_blank" rel="noopener">在 ${esc(site.siteName)} 查看 →</a>`;
     } else if (ex.kind === 'article') {
       h += `<div class="p-kicker">${esc(kicker)}</div>`;
       h += `<h2 class="p-title is-serif">${esc(ex.title)}</h2>`;
       h += `<div class="p-meta">${esc(d ? itemMeta(d) : ex.meta)}</div>`;
-      const im = d ? itemImage(d) : null;
-      if (im) h += `<figure class="p-img"><img src="${im.src}" alt="${esc(ex.title)}" loading="lazy"></figure>`;
+      h += this.imageBlock(d, ex.title);
       h += `<div class="p-body">${esc(d ? itemBody(d) : ex.body)}</div>`;
       if (ex.url) h += `<a class="p-link" href="${ex.url}" target="_blank" rel="noopener">阅读原文 →</a>`;
     } else if (ex.kind === 'terminal') {
@@ -168,6 +166,17 @@ export class UI {
         <button data-nav="next">下一件 →</button>
       </div>`;
     return h;
+  }
+
+  /* ── 图片块：单图走原来的 figure，多图排成两列网格 ─────────────── */
+  imageBlock(d, title) {
+    const imgs = d ? itemImages(d) : [];
+    const alt = esc(title || '');
+    if (imgs.length === 0) return '';
+    if (imgs.length === 1) {
+      return `<figure class="p-img"><img src="${imgs[0].src}" alt="${alt}" loading="lazy"></figure>`;
+    }
+    return `<div class="p-imgs">${imgs.map((im) => `<img src="${im.src}" alt="${alt}" loading="lazy">`).join('')}</div>`;
   }
 
   /* ── captions (guided tour) ──────────────────────────────────── */

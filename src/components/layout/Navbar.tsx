@@ -150,7 +150,7 @@ export default function Navbar() {
               onClick={showAnnouncement}
               aria-label={announcementUnseen ? "站点公告（有新内容）" : "站点公告"}
               title="站点公告"
-              className="relative rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900"
+              className={`relative rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900${inMuseum ? " hidden" : ""}`}
             >
               <Bell size={17} />
               {announcementUnseen && (

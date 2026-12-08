@@ -100,9 +100,48 @@ function pictureMaterial(tex, { glow = 1, diffuse = 1 } = {}) {
  * @param {object} o
  * @param {number} o.width   frame width in metres (height derives from aspect)
  */
+/* 加载 <img>（用于 canvas 拼图） */
+function loadImageEl(url) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+/**
+ * 把多张照片拼成一张纹理（美术馆的「接触印相 / contact sheet」）。
+ *
+ * 为什么沙龙厅不用「主框+副框」：沙龙是 55 件的密排墙，一件展品占两个框会挤掉邻居。
+ * 拼成一张网格图后，一个框里就能看到这件展品的全部照片，详情面板再逐张列。
+ */
+export async function contactSheet(urls, { cols = 2, cell = 512 } = {}) {
+  const rows = Math.ceil(urls.length / cols);
+  const c = document.createElement('canvas');
+  c.width = cols * cell; c.height = rows * cell;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0b0c0e'; g.fillRect(0, 0, c.width, c.height);
+  const imgs = await Promise.all(urls.map(loadImageEl));
+  imgs.forEach((img, i) => {
+    if (!img) return;
+    const cx = (i % cols) * cell, cy = Math.floor(i / cols) * cell;
+    // cover 裁切：保持每格不变形
+    const scale = Math.max(cell / img.width, cell / img.height);
+    const sw = cell / scale, sh = cell / scale;
+    g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, cx, cy, cell, cell);
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function framedPhoto({
   image, aspect, width = 2.2, title, meta = '', body = '', room = '',
   frameColor = 0x0a0b0d, mat = true, glow = 1, data = null, url = '',
+  sheet = null,
 }) {
   const M = materials();
   const T = theme();
@@ -143,9 +182,22 @@ export function framedPhoto({
   pic.position.z = -fd / 2 + 0.04;
   g.add(pic);
 
-  loadTexture(image).then((t) => {
-    picMat.map = t; picMat.emissiveMap = t; picMat.needsUpdate = true;
-  });
+  if (sheet && sheet.urls && sheet.urls.length > 1) {
+    /*
+     * 多图展品：拼一张接触印相放进同一个画框。
+     * 列数按画框比例估（正方形画框 3 列，宽画框 2~3 列），最多 9 张。
+     */
+    const n = Math.min(9, sheet.urls.length);
+    const wide = (sheet.aspect || 1.4) > 1.6;
+    const cols = wide ? (n <= 2 ? 2 : 3) : (n <= 4 ? 2 : 3);
+    contactSheet(sheet.urls.slice(0, n), { cols }).then((tex) => {
+      picMat.map = tex; picMat.emissiveMap = tex; picMat.needsUpdate = true;
+    });
+  } else {
+    loadTexture(image).then((t) => {
+      picMat.map = t; picMat.emissiveMap = t; picMat.needsUpdate = true;
+    });
+  }
 
   // plaque under the frame
   const plaque = new THREE.Mesh(
