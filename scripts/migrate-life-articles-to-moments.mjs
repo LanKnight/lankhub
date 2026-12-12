@@ -33,7 +33,11 @@ const TOPIC = "coffee" // 「闲酌」
 const DRY = process.argv.includes("--dry")
 
 const db = new Database(DB_PATH)
-db.pragma("journal_mode = WAL")
+/*
+ * 刻意不在这里改 journal_mode：一次数据迁移顺手把全库切成 WAL 属于「意外副作用」，
+ * 会让运行中的应用、备份链路都跟着变。保持原模式（首次执行时确实踩过：库被切成 WAL，
+ * 还留下 -wal/-shm 文件，最后停应用才改回去）。
+ */
 
 /** Prisma 在 SQLite 里存的日期格式：2026-12-08T03:23:10.273+00:00 */
 const isoLike = (value) => {
