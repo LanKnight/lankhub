@@ -53,7 +53,16 @@ const bail = (msg) => {
   process.exit(1)
 }
 const run = (cmd, args, opts = {}) => {
-  const r = spawnSync(cmd, args, { stdio: opts.quiet ? "pipe" : "inherit", cwd: ROOT, encoding: "utf8", ...opts })
+  // Windows 上 npm 是 .cmd 包装脚本：直接 spawnSync("npm") 拿不到进程（退出码 null），
+  // 必须走 npm.cmd + shell（2026-12-15 第一次真实跑 --build 时踩到）
+  const viaShell = process.platform === "win32" && cmd === "npm"
+  const r = spawnSync(viaShell ? "npm.cmd" : cmd, args, {
+    stdio: opts.quiet ? "pipe" : "inherit",
+    cwd: ROOT,
+    encoding: "utf8",
+    shell: viaShell,
+    ...opts,
+  })
   if (r.status !== 0) {
     const detail = opts.quiet ? (r.stderr || r.stdout || "").trim().slice(-400) : ""
     bail(`${cmd} ${args.join(" ")} 失败（退出码 ${r.status}）${detail ? `\n${detail}` : ""}`)
