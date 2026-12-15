@@ -127,7 +127,7 @@ docs/               # 部署指南、交接文档、音乐模块说明、文章�
 | `npm run setup` | 初始化数据库（建表 + 种子） |
 | `npm run update` | 服务器一键部署（备份 → 拉取 → 构建 → 切换） |
 | `npm run backup` / `restore` | 备份 / 恢复数据库与上传目录 |
-| `npm run publish:article` | 把本地一篇 Markdown 文章发布到站点 |
+| `npm run publish:article` | 把本地一篇 Markdown 文章发布到站点（`--update <slug>` 原地更新，保留原地址） |
 | `npm run db:push` / `db:generate` | 同步 Schema / 重新生成客户端 |
 
 完整命令见上表；环境变量见下一节；服务器部署见 [docs/DEPLOY.md](docs/DEPLOY.md)。

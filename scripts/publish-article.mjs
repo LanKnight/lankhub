@@ -59,6 +59,10 @@ const { values: argv } = parseArgs({
     base: { type: "string", default: "https://www.lankhub.xyz" },
     draft: { type: "boolean", default: false },
     output: { type: "boolean", default: false },
+    /* 更新已有文章：传文章 slug 或 id；不带 --collection 时保持原合集不变 */
+    update: { type: "string" },
+    /* 更新时默认保留原 slug（URL 不变）；确实想换地址再加这个 */
+    "new-slug": { type: "boolean", default: false },
     json: { type: "boolean", default: false },
     "ssh-host": { type: "string", default: "8.134.186.118" },
     "ssh-user": { type: "string", default: "root" },
@@ -68,7 +72,9 @@ const { values: argv } = parseArgs({
 })
 
 if (!argv.dir) fail("args", "缺少 --dir（文章所在目录）")
-if (!argv.collection) fail("args", "缺少 --collection（合集名称）")
+if (!argv.collection && !argv.update) {
+  fail("args", "缺少 --collection（合集名称）；更新模式 --update 可省略（保持原合集）")
+}
 
 const dir = path.resolve(argv.dir)
 if (!existsSync(dir) || !statSync(dir).isDirectory()) fail("args", `目录不存在：${dir}`)
@@ -339,36 +345,59 @@ async function main() {
     return
   }
 
-  // 合集
-  const collections = await apiGet("/api/admin/collections")
-  const collection = (Array.isArray(collections) ? collections : []).find(
-    (item) => item.name.trim() === argv.collection.trim()
-  )
-  if (!collection) {
-    fail("collection", `找不到合集「${argv.collection}」`, {
-      available: (Array.isArray(collections) ? collections : []).map((item) => item.name),
-    })
+  // 合集：新建必需；更新时给了才校验，不给就保持原合集
+  let collection = null
+  if (argv.collection) {
+    const collections = await apiGet("/api/admin/collections")
+    collection = (Array.isArray(collections) ? collections : []).find(
+      (item) => item.name.trim() === argv.collection.trim()
+    )
+    if (!collection) {
+      fail("collection", `找不到合集「${argv.collection}」`, {
+        available: (Array.isArray(collections) ? collections : []).map((item) => item.name),
+      })
+    }
   }
 
-  // 同标题已存在？直接报错，不覆盖（列表接口 limit 上限 50，所以要翻页扫完）
-  let page = 1
-  let scanned = 0
-  let total = Infinity
-  let duplicate = null
-  while (scanned < total && page <= 50 && !duplicate) {
-    const list = await apiGet(`/api/admin/articles?limit=50&page=${page}`)
-    const articles = list?.articles ?? []
-    total = Number(list?.total ?? 0)
-    scanned += articles.length
-    duplicate = articles.find((item) => item.title.trim() === title) ?? null
-    if (articles.length === 0) break
-    page += 1
+  /*
+   * 按 slug 或 id 找文章（翻页扫全量；单页上限 50，所以不能只查第一页）。
+   * 找不到返回 null，由调用方决定是报「找不到」还是「同名已存在」。
+   */
+  const findArticle = async (predicate) => {
+    let page = 1
+    let scanned = 0
+    let total = Infinity
+    while (scanned < total && page <= 50) {
+      const list = await apiGet(`/api/admin/articles?limit=50&page=${page}`)
+      const articles = list?.articles ?? []
+      total = Number(list?.total ?? 0)
+      scanned += articles.length
+      const hit = articles.find(predicate)
+      if (hit) return hit
+      if (articles.length === 0) break
+      page += 1
+    }
+    return null
   }
-  if (duplicate) {
-    fail("exists", `线上已有同名文章「${title}」，未做任何修改`, {
-      url: `${base}/blog/${duplicate.slug}`,
-      hint: "改稿请在站内改；确实要重发请先删掉线上那篇",
-    })
+
+  /*
+   * 更新模式（--update <slug|id>）：用本地稿件覆盖线上文章的
+   * title / summary / content / cover；默认保留原 slug、原合集、原发布状态、原置顶。
+   */
+  let target = null
+  if (argv.update) {
+    const ref = String(argv.update).trim()
+    target = await findArticle((item) => String(item.id) === ref || item.slug === ref)
+    if (!target) fail("notfound", `找不到要更新的文章：${ref}（按 slug 或 id 都没找到）`)
+  } else {
+    // 同标题已存在？直接报错，不覆盖（列表接口 limit 上限 50，所以要翻页扫完）
+    const duplicate = await findArticle((item) => item.title.trim() === title)
+    if (duplicate) {
+      fail("exists", `线上已有同名文章「${title}」，未做任何修改`, {
+        url: `${base}/blog/${duplicate.slug}`,
+        hint: "改稿请用 --update <slug>；确实要重发请先删掉线上那篇",
+      })
+    }
   }
 
   // 压缩并上传正文图片
@@ -429,6 +458,63 @@ async function main() {
   }
   if (summary && summary.length > 500) summary = summary.slice(0, 497) + "…"
 
+  const originalTotal = uploadStats.reduce((sum, item) => sum + item.originalBytes, 0)
+  const finalTotal = uploadStats.reduce((sum, item) => sum + item.bytes, 0)
+
+  if (argv.update) {
+    /*
+     * 更新：只发「要改的字段」。
+     *  - keepSlug 默认 true → 改稿不改地址（旧链接不断）；--new-slug 才换
+     *  - 没传 --collection 就不发 collectionId（保持原合集）
+     *  - 没写 --draft 就不发 published（保持原发布状态）
+     *  - 目录里没有 cover.* 就不发 coverImage（保留原封面）
+     */
+    const updatePayload = {
+      title,
+      summary,
+      content: JSON.stringify(doc),
+      keepSlug: !argv["new-slug"],
+      ...(coverUrl ? { coverImage: coverUrl } : {}),
+      ...(argv.collection && collection ? { collectionId: collection.id } : {}),
+      ...(argv.draft ? { published: false } : {}),
+    }
+    const res = await fetch(`${base}/api/admin/articles/${target.id}`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        ...(await authHeaders()),
+      },
+      body: JSON.stringify(updatePayload),
+    })
+    const updated = await res.json().catch(() => null)
+    if (!res.ok) {
+      fail("update", updated?.error || `更新文章失败（HTTP ${res.status}）`)
+    }
+    console.log(
+      JSON.stringify(
+        {
+          ok: true,
+          updated: true,
+          id: updated.id,
+          title: updated.title,
+          slug: updated.slug,
+          previousSlug: target.slug,
+          slugChanged: updated.slug !== target.slug,
+          url: `${base}/blog/${updated.slug}`,
+          collection: collection?.name ?? target.collection?.name ?? null,
+          images: uploadStats.length,
+          warnings,
+          cover: coverUrl,
+          bytes: { original: originalTotal, final: finalTotal },
+          contentBytes: Buffer.byteLength(updatePayload.content),
+        },
+        null,
+        argv.json ? 0 : 2
+      )
+    )
+    return
+  }
+
   const payload = {
     title,
     summary,
@@ -451,9 +537,6 @@ async function main() {
   if (!res.ok) {
     fail("create", created?.error || `创建文章失败（HTTP ${res.status}）`)
   }
-
-  const originalTotal = uploadStats.reduce((sum, item) => sum + item.originalBytes, 0)
-  const finalTotal = uploadStats.reduce((sum, item) => sum + item.bytes, 0)
 
   console.log(
     JSON.stringify(

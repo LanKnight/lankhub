@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { deleteUploadsIfUnreferenced } from "@/lib/upload-gc"
 import { requireOwner, getCurrentUser } from "@/lib/auth-helpers"
 import { isPermissionCode } from "@/lib/permissions"
 
@@ -131,10 +132,19 @@ export async function DELETE(
       )
     }
 
+    const avatarToPurge = target.avatar
+
     // 删除账号（评论/照片/诗词因外键 SetNull 自动匿名保留）
     await prisma.user.delete({
       where: { id: targetId },
     })
+
+    // 头像文件：已无人引用才回收
+    if (avatarToPurge) {
+      void deleteUploadsIfUnreferenced([avatarToPurge]).catch((error) => {
+        console.error("Purge user avatar error:", error)
+      })
+    }
 
     return NextResponse.json({ message: "账号已删除" })
   } catch (error) {

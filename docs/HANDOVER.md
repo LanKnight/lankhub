@@ -183,3 +183,25 @@ src/app/api/museum/content/route.ts   GET 清单，进程内缓存 60s
 **验收方式**：无头 Edge 必须带 `--enable-unsafe-swiftshader`
 （否则 WebGL 不可用，会只看到"加载失败"）。检查点：canvas 有尺寸、`veilHint` 变成"墨已研好"、
 点「入馆」后 `#hud` 可见、`roomName` 是"序厅"、控制台无错误。
+
+
+---
+
+## 9. 上传文件回收与文章更新
+
+**上传文件回收（2026-12-15 修）**：以前删除文章/动态/合集、替换封面、替换头像都只删数据库行，
+磁盘上的图片留在 `data/uploads/images` 里没人管（线上抽查 65 个孤儿 / 19.4MB，其中 12 个就是
+删除一篇文章留下的 11 张正文图 + 1 张封面）。
+
+- 规则唯一：**当前数据库里还有没有人引用这个文件名**（`src/lib/upload-gc.ts`）
+  - 引用来源：文章封面 + 正文 image 节点、合集封面、动态图片、简历头像、用户头像、相册、歌曲站内封面
+  - 已接入：文章删除/更新、动态删除/更新、合集删除/更新、简历头像替换、用户删除
+  - 只删 `data/uploads/images` 与 `public/images/uploads` 里的图片；只认纯文件名，拒绝路径穿越
+  - 回收是「删完库之后」异步执行；失败只记日志，不影响业务结果
+- 一次性清理历史孤儿：`node scripts/gc-orphan-uploads.mjs`（只报告）/ `--apply`（真正删）
+- 新加删除/替换入口时，记得同样调用 `deleteUploadsIfUnreferenced`
+
+**更新文章**：`node scripts/publish-article.mjs --dir <目录> --update <slug|id>`
+- 覆盖 title / summary / content / cover；默认**保留原 slug、原合集、原发布状态、原置顶**
+- `--new-slug` 才按新标题换地址；`--collection <名称>` 才改合集；`--draft` 才转草稿
+- 更新成功后旧图会按上面的规则自动回收；目录里没有 cover.* 时保留原封面

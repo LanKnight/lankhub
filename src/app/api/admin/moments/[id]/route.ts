@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requirePermission } from "@/lib/auth-helpers"
 import { MomentUpdateSchema } from "@/lib/validations"
+import { deleteUploadsIfUnreferenced } from "@/lib/upload-gc"
 
 /** 解析并校验路径里的动态 id（不合法返回 400，而不是让 NaN 流进 Prisma 变 500） */
 async function readId(params: Promise<{ id: string }>) {
@@ -68,6 +69,12 @@ export async function PUT(
      * 图片采用「整批替换」语义：传了 images 就以此为准（先删后建）。
      * 局部增删在界面上很别扭，而动态最多 9 张图，整批替换更简单可靠。
      */
+    // 整批替换前先记下旧图：提交后要回收不再被引用的文件
+    const previousImages =
+      data.images !== undefined
+        ? await prisma.momentImage.findMany({ where: { momentId: id }, select: { url: true } })
+        : []
+
     const moment = await prisma.$transaction(async (tx) => {
       if (data.images !== undefined) {
         await tx.momentImage.deleteMany({ where: { momentId: id } })
@@ -100,6 +107,20 @@ export async function PUT(
       })
     })
 
+    /*
+     * 替换掉的旧图：只回收「新列表里没有、且别处也没引用」的文件。
+     * 回收失败不影响更新结果。
+     */
+    if (previousImages.length > 0) {
+      const nextUrls = new Set((moment.images ?? []).map((image) => image.url))
+      const staleUrls = previousImages.map((image) => image.url).filter((url) => !nextUrls.has(url))
+      if (staleUrls.length > 0) {
+        void deleteUploadsIfUnreferenced(staleUrls).catch((error) => {
+          console.error("Purge old moment uploads error:", error)
+        })
+      }
+    }
+
     return NextResponse.json(moment)
   } catch (error) {
     console.error("Update moment error:", error)
@@ -126,8 +147,18 @@ export async function DELETE(
       return NextResponse.json({ error: "只能删除自己发布的动态" }, { status: 403 })
     }
 
-    // 图片与评论由外键级联删除（schema 里都是 onDelete: Cascade）
+    // 图片行与评论由外键级联删除；但磁盘文件不会自己消失，先记下来
+    const images = await prisma.momentImage.findMany({ where: { momentId: id }, select: { url: true } })
+
     await prisma.moment.delete({ where: { id } })
+
+    // 回收这些动态图片（仍被别处引用的会保留；失败不影响删除结果）
+    if (images.length > 0) {
+      void deleteUploadsIfUnreferenced(images.map((image) => image.url)).catch((error) => {
+        console.error("Purge moment uploads error:", error)
+      })
+    }
+
     return NextResponse.json({ message: "动态已删除" })
   } catch (error) {
     console.error("Delete moment error:", error)

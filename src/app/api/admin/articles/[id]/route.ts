@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma"
 import { requirePermission } from "@/lib/auth-helpers"
 import { generateSlug } from "@/lib/utils"
 import { validationErrorResponse } from "@/lib/api-validation"
+import { articleUploadRefs, deleteUploadsIfUnreferenced } from "@/lib/upload-gc"
 import {
   ArticleUpdateSchema,
   IdSchema,
@@ -62,7 +63,7 @@ export async function PUT(
     const parsed = ArticleUpdateSchema.safeParse(body)
     if (!parsed.success) return validationErrorResponse(parsed.error)
 
-    const { title, summary, content, coverImage, published, pinned, collectionId } =
+    const { title, summary, content, coverImage, published, pinned, collectionId, keepSlug } =
       parsed.data
 
     // 生效值 = 请求体与库中现有值合并后的结果。
@@ -87,9 +88,12 @@ export async function PUT(
       }
     }
 
-    // Update slug if title changed
+    /*
+     * 标题变了是否换 slug：默认换（新标题 = 新地址）；keepSlug=true 时保留原 slug，
+     * 给「更新文章」用 —— 改稿不改地址，旧链接与外部引用都不断。
+     */
     let slug = existing.slug
-    if (title && title !== existing.title) {
+    if (title && title !== existing.title && !keepSlug) {
       slug = generateSlug(title)
       const duplicate = await prisma.article.findFirst({
         where: { slug, id: { not: id } },
@@ -111,6 +115,7 @@ export async function PUT(
       (collectionId !== undefined && collectionId !== existing.collectionId) ||
       (published !== undefined && published !== existing.published)
 
+    const oldRefs = articleUploadRefs(existing)
     const article = await prisma.article.update({
       where: { id },
       data: {
@@ -125,6 +130,19 @@ export async function PUT(
         ...(contentChanged ? { editedAt: new Date() } : {}),
       },
     })
+
+    /*
+     * 换封面 / 正文删图 / 正文换图后，旧图片文件可能已经没人引用。
+     * 只尝试回收「更新前有、更新后不再出现」的那批；当前仍被引用的（含别处复用）会自动保留。
+     * 回收失败不能影响更新结果。
+     */
+    const newRefs = new Set(articleUploadRefs(article))
+    const staleRefs = oldRefs.filter((url) => !newRefs.has(url))
+    if (staleRefs.length > 0) {
+      void deleteUploadsIfUnreferenced(staleRefs).catch((error) => {
+        console.error("Purge old article uploads error:", error)
+      })
+    }
 
     return NextResponse.json(article)
   } catch (error) {
@@ -161,8 +179,17 @@ export async function DELETE(
   }
 
   try {
+    const refs = articleUploadRefs(existing)
     await prisma.article.delete({
       where: { id: existing.id },
+    })
+
+    /*
+     * 删除文章后回收它的封面与正文图（2026-12-15 修复：以前只删库、图片全留在磁盘上）。
+     * 被其它文章/动态/合集引用的文件不会删；失败不影响删除结果。
+     */
+    void deleteUploadsIfUnreferenced(refs).catch((error) => {
+      console.error("Purge article uploads error:", error)
     })
 
     return NextResponse.json({ message: "文章已删除" })

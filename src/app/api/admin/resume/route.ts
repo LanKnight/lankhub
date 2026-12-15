@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/prisma"
+import { deleteUploadsIfUnreferenced } from "@/lib/upload-gc"
 import { requireOwner } from "@/lib/auth-helpers"
 import { ResumeSaveSchema } from "@/lib/validations"
 
@@ -61,6 +62,10 @@ export async function PUT(req: NextRequest) {
         )
       }
     }
+
+    // 替换前的头像：更新成功后要回收旧文件
+    const before = await prisma.resumeProfile.findFirst({ select: { avatar: true } })
+    const oldAvatar = before?.avatar ?? null
 
     // Use transaction for atomicity
     const result = await prisma.$transaction(async (tx) => {
@@ -135,6 +140,14 @@ export async function PUT(req: NextRequest) {
 
       return profile
     })
+
+    // 头像换了 → 回收旧头像文件（仍被别处引用则保留；失败不影响保存结果）
+    const newAvatar = result.avatar ?? null
+    if (oldAvatar && oldAvatar !== newAvatar) {
+      void deleteUploadsIfUnreferenced([oldAvatar]).catch((error) => {
+        console.error("Purge old resume avatar error:", error)
+      })
+    }
 
     // 保存成功后立即刷新简历页的 ISR 缓存
     revalidatePath("/resume")

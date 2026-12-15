@@ -265,6 +265,11 @@ export const ArticleUpdateSchema = z.object({
   ...articleFields,
   title: articleFields.title.optional(),
   content: articleFields.content.optional(),
+  /*
+   * 更新文章时是否保留原 slug。默认 false（标题变了就换地址）；
+   * 给「发布脚本 --update」用：改稿不改地址，旧链接不断。
+   */
+  keepSlug: z.boolean().optional(),
 })
 
 /**

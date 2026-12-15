@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { requireOwner } from "@/lib/auth-helpers"
 import { generateSlug } from "@/lib/utils"
+import { deleteUploadsIfUnreferenced } from "@/lib/upload-gc"
 import { IdSchema, CollectionUpdateSchema } from "@/lib/validations"
 import {
   ensureUncategorizedCollection,
@@ -58,6 +59,7 @@ export async function PUT(
       }
     }
 
+    const oldCover = existing.coverImage
     const collection = await prisma.collection.update({
       where: { id },
       data: {
@@ -68,6 +70,13 @@ export async function PUT(
         sortOrder: sortOrder ?? existing.sortOrder,
       },
     })
+
+    // 换了封面：回收旧封面（若已无人引用）
+    if (oldCover && oldCover !== collection.coverImage) {
+      void deleteUploadsIfUnreferenced([oldCover]).catch((error) => {
+        console.error("Purge old collection cover error:", error)
+      })
+    }
 
     return NextResponse.json(collection)
   } catch (error) {
@@ -127,6 +136,8 @@ export async function DELETE(
 
     // 在事务外创建兜底合集：Prisma 的 $transaction 里再用外部 client
     // 会造成嵌套连接，SQLite 下容易死锁
+    const coverToPurge = existing.coverImage
+
     const fallback =
       articleCount > 0 ? await ensureUncategorizedCollection(prisma) : null
 
@@ -139,6 +150,13 @@ export async function DELETE(
       }
       await tx.collection.delete({ where: { id } })
     })
+
+    // 回收合集封面（若已无人引用）
+    if (coverToPurge) {
+      void deleteUploadsIfUnreferenced([coverToPurge]).catch((error) => {
+        console.error("Purge collection cover error:", error)
+      })
+    }
 
     return NextResponse.json({
       message: "合集已删除",

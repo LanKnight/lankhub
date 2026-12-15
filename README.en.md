@@ -129,7 +129,7 @@ docs/               # deployment guide, handover notes, music notes, article ass
 | `npm run setup` | Initialise the database (tables + seed) |
 | `npm run update` | One-shot server deploy (backup → pull → build → swap) |
 | `npm run backup` / `restore` | Back up / restore database and uploads |
-| `npm run publish:article` | Publish a local Markdown article to the site |
+| `npm run publish:article` | Publish a local Markdown article (`--update <slug>` rewrites it in place, keeping the URL) |
 | `npm run db:push` / `db:generate` | Sync schema / regenerate the client |
 
 ## Environment variables
