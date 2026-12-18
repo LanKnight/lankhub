@@ -85,7 +85,7 @@ export default function DownloadMenu({ hasPdf }: { hasPdf: boolean }) {
         disabled={downloading}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="inline-flex items-center gap-2 px-4 py-2 text-sm bg-white/10 text-white border border-white/20 rounded-lg hover:bg-white/20 disabled:opacity-50 transition-colors"
+        className="inline-flex items-center gap-2 px-4 py-2 text-sm bg-ink-black text-paper rounded-lg hover:bg-gray-800 disabled:opacity-50 transition-colors"
       >
         {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
         {downloading ? "下载中..." : "下载简历"}
