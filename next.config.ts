@@ -4,6 +4,23 @@ import type { NextConfig } from "next";
 import { MEDIA_HOSTS } from "./src/lib/music/sources";
 
 const nextConfig: NextConfig = {
+  /*
+   * 图片优化配置收紧（2026-12-30 安全加固 R-06）：
+   *  - 只允许优化站内上传图（/api/images/**）与历史遗留路径，其它本地路径一律拒绝；
+   *    外链本来就不在 remotePatterns 里，会被拒。
+   *  - 不允许 SVG（防脚本注入）；下载用 attachment（防嗅探）；不跟随跳转。
+   * 注：恶意 TIFF / 极端宽高比 PNG 的 DoS 已在 Next 16.5.2+ 修复，本项已升到 16.5.3。
+   */
+  images: {
+    localPatterns: [
+      { pathname: "/api/images/**" },
+      { pathname: "/images/uploads/**" },
+    ],
+    dangerouslyAllowSVG: false,
+    contentDispositionType: "attachment",
+    maximumRedirects: 0,
+  },
+
   // better-sqlite3 是 C++ 原生模块，必须标记为外部包
   serverExternalPackages: ["better-sqlite3", "@prisma/adapter-better-sqlite3"],
   // 隐藏 X-Powered-By 头
@@ -107,6 +124,19 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
         ],
+      },
+      /*
+       * 2026-12-30（R-05）：后台与接口不收录。
+       * 用响应头而不是 robots.txt 的 Disallow —— 后者等于主动点名路径，
+       * 而且被 Disallow 的页面反而没法被爬虫看到 noindex。
+       */
+      {
+        source: "/admin/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+      {
+        source: "/api/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
     ];
   },

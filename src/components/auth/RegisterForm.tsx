@@ -7,9 +7,7 @@ import Link from "next/link"
 import { ArrowLeft, Loader2, Mail, UserPlus } from "lucide-react"
 import CodeInput from "./CodeInput"
 import SendCodeButton from "./SendCodeButton"
-
-/** 与服务端一致，仅用于少一次往返 */
-const PASSWORD_MIN = 6
+import { isPasswordStrong, PASSWORD_HINT, PASSWORD_MIN } from "@/lib/password-policy"
 
 /**
  * 注册（两步）。
@@ -69,6 +67,10 @@ export default function RegisterForm() {
 
     if (password.length < PASSWORD_MIN) {
       setError(`密码长度至少 ${PASSWORD_MIN} 位`)
+      return
+    }
+    if (!isPasswordStrong(password)) {
+      setError("密码需同时包含字母和数字")
       return
     }
     if (password !== confirmPassword) {
@@ -304,7 +306,7 @@ export default function RegisterForm() {
             required
             minLength={PASSWORD_MIN}
             className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-accent/20 focus:border-accent outline-none transition-all text-sm"
-            placeholder={`至少 ${PASSWORD_MIN} 位密码`}
+            placeholder={PASSWORD_HINT}
           />
         </div>
 

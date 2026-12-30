@@ -6,6 +6,16 @@ import path from "path"
 import crypto from "crypto"
 import { rateLimit, getClientIp } from "@/lib/rate-limit"
 import { isAllowedImage } from "@/lib/file-type"
+import sharp from "sharp"
+
+/**
+ * 图片尺寸上限（2026-12-30 安全加固）：
+ * 只看 magic bytes 与 10MB 不够 —— 一张几十 KB 的 PNG 可以声明 5 万×5 万像素，
+ * 解码时把内存吃光（解压炸弹）。这里用 sharp 读真实宽高并限制总像素。
+ * 正常文章配图/封面远小于这个量级（最长边一般 ≤ 2000）。
+ */
+const MAX_IMAGE_EDGE = 12_000
+const MAX_IMAGE_PIXELS = 50_000_000
 
 export async function POST(req: NextRequest) {
   // 站长或拥有任一内容权限（文章 / 动态）的读者可上传图片；
@@ -77,6 +87,38 @@ export async function POST(req: NextRequest) {
         { error: "文件内容与声称的类型不匹配" },
         { status: 400 }
       )
+    }
+
+    // 解出真实宽高：拒绝解压炸弹 / 损坏的图片
+    let width = 0
+    let height = 0
+    let format: string | undefined
+    try {
+      const meta = await sharp(buffer, { limitInputPixels: MAX_IMAGE_PIXELS }).metadata()
+      width = meta.width ?? 0
+      height = meta.height ?? 0
+      format = meta.format
+    } catch {
+      return NextResponse.json(
+        { error: "图片无法解析或尺寸过大" },
+        { status: 400 }
+      )
+    }
+    if (
+      !width ||
+      !height ||
+      width > MAX_IMAGE_EDGE ||
+      height > MAX_IMAGE_EDGE ||
+      width * height > MAX_IMAGE_PIXELS
+    ) {
+      return NextResponse.json(
+        { error: `图片尺寸过大（单边不超过 ${MAX_IMAGE_EDGE} 像素，总像素不超过 5000 万）` },
+        { status: 400 }
+      )
+    }
+    // 宽高读出来了，但格式解码器与 magic 认的不是同一种 → 可疑的拼接文件
+    if (format && !["jpeg", "png", "gif", "webp"].includes(format)) {
+      return NextResponse.json({ error: "不支持的图片格式" }, { status: 400 })
     }
 
     // 使用安全的扩展名和文件名

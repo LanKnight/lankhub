@@ -6,9 +6,7 @@ import { useRouter } from "next/navigation"
 import { ArrowLeft, CheckCircle2, KeyRound, Loader2, Mail } from "lucide-react"
 import CodeInput from "./CodeInput"
 import SendCodeButton from "./SendCodeButton"
-
-/** 与服务端 ResetPasswordSchema 的 PasswordSchema 保持一致 */
-const PASSWORD_MIN = 6
+import { isPasswordStrong, PASSWORD_HINT, PASSWORD_MIN } from "@/lib/password-policy"
 
 /**
  * 忘记密码（两步）。
@@ -80,6 +78,10 @@ export default function ForgotPasswordForm() {
     }
     if (newPassword.length < PASSWORD_MIN) {
       setError(`新密码至少 ${PASSWORD_MIN} 位`)
+      return
+    }
+    if (!isPasswordStrong(newPassword)) {
+      setError("新密码需同时包含字母和数字")
       return
     }
     if (newPassword !== confirmPassword) {
@@ -186,7 +188,7 @@ export default function ForgotPasswordForm() {
               required
               minLength={PASSWORD_MIN}
               className="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:ring-2 focus:ring-accent/20 focus:border-accent outline-none transition-all text-sm"
-              placeholder={`至少 ${PASSWORD_MIN} 位`}
+              placeholder={PASSWORD_HINT}
             />
           </div>
 

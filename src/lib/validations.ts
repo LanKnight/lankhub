@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { SOURCE_IDS, type SourceId } from "@/lib/music/sources"
+import { PASSWORD_MAX, PASSWORD_MIN } from "@/lib/password-policy"
 
 /*
  * 让 zod 内置的类型错误也说中文。
@@ -58,8 +59,9 @@ export const EmailSchema = z
 
 const PasswordSchema = z
   .string()
-  .min(6, "密码长度至少 6 位")
-  .max(128, "密码过长")
+  .min(PASSWORD_MIN, `密码长度至少 ${PASSWORD_MIN} 位`)
+  .max(PASSWORD_MAX, "密码过长")
+  .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), "密码需同时包含字母和数字")
 
 // 注册
 export const RegisterSchema = z.object({

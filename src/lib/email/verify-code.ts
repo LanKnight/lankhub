@@ -38,6 +38,8 @@ export function isEmailScene(v: unknown): v is EmailScene {
 
 /** 同一邮箱同一场景的发码冷却（秒） */
 export const COOLDOWN_SECONDS = 60
+/** 同一邮箱 1 小时内的发码上限（2026-12-30 安全加固：原只有日限 10 封，偏宽） */
+export const PER_EMAIL_HOURLY_MAX = 5
 /** 同一邮箱 24 小时内的发码上限 */
 export const PER_EMAIL_DAILY_MAX = 10
 /** 同一 IP 24 小时内的发码上限 */
@@ -51,12 +53,14 @@ export const MAX_ATTEMPTS = 5
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MONTH_MS = 30 * DAY_MS
+const HOUR_MS = 60 * 60 * 1000
 
 /** 失败原因。调用方据此决定 HTTP 状态码与用户文案 */
 export type FailReason =
   | "email-disabled"
   | "not-configured"
   | "cooldown"
+  | "quota-email-hourly"
   | "quota-email"
   | "quota-ip"
   | "quota-global-daily"
@@ -183,7 +187,18 @@ async function checkSendAllowed(
     }
   }
 
-  // ② 单邮箱日限
+  // ② 单邮箱小时限（2026-12-30 安全加固：文档建议单邮箱 1 小时最多 5 封）
+  //
+  // 与 60 秒冷却叠加使用：冷却挡「连点」，小时限挡「每 60 秒换一次邮箱刷」。
+  // 只按邮箱统计（跨场景），不区分 register/login/reset —— 防止换场景绕额度。
+  const emailHourlyCount = await prisma.emailCode.count({
+    where: { email, createdAt: { gte: new Date(now - HOUR_MS) } },
+  })
+  if (emailHourlyCount >= PER_EMAIL_HOURLY_MAX) {
+    return { ok: false, reason: "quota-email-hourly" }
+  }
+
+  // ③ 单邮箱日限
   const emailCount = await prisma.emailCode.count({
     where: { email, createdAt: { gte: new Date(now - DAY_MS) } },
   })
@@ -191,7 +206,7 @@ async function checkSendAllowed(
     return { ok: false, reason: "quota-email" }
   }
 
-  // ③ 单 IP 日限（IP 拿不到时跳过这一维度，而不是当成同一个 IP 计数）
+  // ④ 单 IP 日限（IP 拿不到时跳过这一维度，而不是当成同一个 IP 计数）
   if (ip) {
     const ipCount = await prisma.emailCode.count({
       where: { ip, createdAt: { gte: new Date(now - DAY_MS) } },
@@ -201,7 +216,7 @@ async function checkSendAllowed(
     }
   }
 
-  // ④ 全站日限与月限
+  // ⑤ 全站日限与月限
   //
   // 这两条是**保护 Resend 额度**的最后一道闸。没有它，攻击者可以换邮箱、
   // 换 IP 继续刷，把 100 封/天的免费额度烧光 —— 之后连站长自己都发不出验证码，
@@ -455,6 +470,8 @@ export function describeFail(reason: FailReason): string {
       return "邮件服务未配置，请联系站长"
     case "cooldown":
       return "请求过于频繁，请稍后再试"
+    case "quota-email-hourly":
+      return "该邮箱验证码发送过于频繁，请 1 小时后再试"
     case "quota-email":
       return "该邮箱今日验证码次数已达上限，请明天再试"
     case "quota-ip":
@@ -483,6 +500,7 @@ export function statusForFail(reason: FailReason): number {
     case "not-configured":
       return 503
     case "cooldown":
+    case "quota-email-hourly":
     case "quota-email":
     case "quota-ip":
     case "quota-global-daily":

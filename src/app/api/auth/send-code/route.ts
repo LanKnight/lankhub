@@ -35,8 +35,8 @@ import {
  *   - 那里挡的是「一日/一月的累计量」，落库统计，跨重启有效
  * 两道都要：只有内存那道，重启后归零；只有落库那道，突发请求会先打到数据库。
  */
-const SEND_IP_MAX = 20
-const SEND_IP_WINDOW_MS = 60 * 60 * 1000
+const SEND_IP_MAX = 10
+const SEND_IP_WINDOW_MS = 10 * 60 * 1000
 
 export async function POST(req: NextRequest) {
   const ip = getClientIp(req.headers)
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
   if (!burst.allowed) {
     return NextResponse.json(
       { error: `请求过于频繁，请 ${burst.retryAfter} 秒后再试` },
-      { status: 429 }
+      { status: 429, headers: { "Retry-After": String(burst.retryAfter) } }
     )
   }
 
@@ -97,7 +97,12 @@ export async function POST(req: NextRequest) {
     if (!result.ok) {
       return NextResponse.json(
         { error: describeFail(result.reason), detail: result.detail },
-        { status: statusForFail(result.reason) }
+        {
+          status: statusForFail(result.reason),
+          ...(result.retryAfterSeconds
+            ? { headers: { "Retry-After": String(result.retryAfterSeconds) } }
+            : {}),
+        }
       )
     }
 

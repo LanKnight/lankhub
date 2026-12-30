@@ -33,6 +33,15 @@ function credentialsError(code: string): CredentialsSignin {
   return err
 }
 
+/**
+ * 哑哈希（2026-12-30 安全加固 R-04）。
+ *
+ * 账号不存在时也拿它跑一次 bcrypt.compare（cost 10，与注册时 bcrypt.hash(password, 10) 一致），
+ * 让「账号不存在」与「密码错误」两条路径的耗时接近，避免通过响应时间枚举账号。
+ * 这是随机串的哈希，任何人都无法用它登录成功；只用于消耗同样的 CPU 时间。
+ */
+const DUMMY_PASSWORD_HASH = "$2b$10$6gBP07jcRQosQhKGK4in6uAHMEUxU2Twf4cD0h7n.e6GAn/i/PPfK"
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
   // 信任反向代理的 host header（Nginx 等），生产环境必须
@@ -73,6 +82,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           })
 
           if (!user) {
+            /*
+             * 时序侧信道修复：账号不存在时也做一次与真实账号同 cost 的 bcrypt 比对。
+             * 否则「不存在」直接 return（~几十 ms），「存在但密码错」要跑完 bcrypt（~200-400ms），
+             * 攻击者据耗时差就能判断邮箱是否注册。
+             */
+            await bcrypt.compare(credentials.password as string, DUMMY_PASSWORD_HASH)
             console.log("[auth] login failed: user not found")
             return null
           }

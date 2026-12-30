@@ -20,11 +20,21 @@ import { describeFail, statusForFail, verifyCode } from "@/lib/email/verify-code
  * - **忘记密码**同理，在自己的接口里一次性做完。
  *
  * 于是本接口的语义非常干净：**校验通过 ⇒ 这个邮箱是本人 ⇒ 标记账号已验证**。
+ *
+ * ⚠️ 2026-12-30 安全修复（R-01）：
+ * 旧实现「先看账号存不存在 / 是否已验证，再看验证码」——
+ *   - 已认证账号随便传个错码都直接返回 ok:true（验证码根本没比）；
+ *   - 不存在的邮箱返回 404「账号不存在」，而存在的邮箱返回 400/200，可用来枚举账号。
+ * 现在**无论账号是否存在、是否已验证，都先走同一套验证码校验**；
+ * 校验失败一律返回同样的 400 文案；只有验证码真的对，才可能成功。
  */
 
 /** 校验接口比发码更容易被暴力尝试，单独再限一道 */
 const VERIFY_IP_MAX = 30
 const VERIFY_IP_WINDOW_MS = 10 * 60 * 1000
+
+/** 所有验证码类失败统一成这一句（不区分不存在 / 错码 / 过期 / 已用） */
+const GENERIC_VERIFY_ERROR = "验证码错误或已失效，请重新获取"
 
 const BodySchema = z.object({
   email: EmailSchema,
@@ -37,7 +47,7 @@ export async function POST(req: NextRequest) {
   if (!burst.allowed) {
     return NextResponse.json(
       { error: `尝试过于频繁，请 ${burst.retryAfter} 秒后再试` },
-      { status: 429 }
+      { status: 429, headers: { "Retry-After": String(burst.retryAfter) } }
     )
   }
 
@@ -52,24 +62,13 @@ export async function POST(req: NextRequest) {
   const { email, code } = parsed.data
 
   try {
-    // 先确认账号存在，再校验码 —— 顺序反过来的话，一个不存在的邮箱
-    // 会在库里留下一条「已消费」的验证码记录，白占清理成本
-    const user = await prisma.user.findUnique({
-      where: { email },
-      select: { id: true, emailVerifiedAt: true },
-    })
-    if (!user) {
-      return NextResponse.json(
-        { error: "账号不存在或已被清理，请重新注册" },
-        { status: 404 }
-      )
-    }
-
-    // 已经验证过：直接当成功（幂等）。用户重复提交不该报错
-    if (user.emailVerifiedAt !== null) {
-      return NextResponse.json({ ok: true, message: "邮箱已验证，请登录" })
-    }
-
+    /*
+     * 第一步：**先验码**，不先看账号在不在。
+     *
+     * verifyCode 对「没有记录」和「码不对」都返回 mismatch；对过期/已用/超次数
+     * 也都映射到同一句文案（describeFail）。因此这一步的响应不泄露账号是否存在。
+     * 验证成功时验证码会被原子消费（一次性）。
+     */
     const result = await verifyCode({ email, scene: "register", code })
     if (!result.ok) {
       return NextResponse.json(
@@ -79,16 +78,31 @@ export async function POST(req: NextRequest) {
     }
 
     /*
+     * 第二步：验证码通过后才看账号是否还在。
+     * 如果账号在验证过程中被清理了，也按「验证码无效」的同一句话返回 ——
+     * 不透露「码对了但账号不存在」。
+     */
+    const user = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true, emailVerifiedAt: true },
+    })
+    if (!user) {
+      return NextResponse.json({ error: GENERIC_VERIFY_ERROR }, { status: 400 })
+    }
+
+    /*
      * 标记为已验证。
      *
      * 用 updateMany + `emailVerifiedAt: null` 条件而不是 update：
      * 并发重复提交时只有一次能写进去，避免两个请求各写一个时间戳。
-     * count 为 0 说明有另一个请求刚写好了 —— 那正是我们想要的结果，不报错。
+     * 已认证的账号（emailVerifiedAt 非 null）不再重复写，直接返回成功。
      */
-    await prisma.user.updateMany({
-      where: { id: user.id, emailVerifiedAt: null },
-      data: { emailVerifiedAt: new Date() },
-    })
+    if (user.emailVerifiedAt === null) {
+      await prisma.user.updateMany({
+        where: { id: user.id, emailVerifiedAt: null },
+        data: { emailVerifiedAt: new Date() },
+      })
+    }
 
     return NextResponse.json({ ok: true, message: "邮箱验证成功，请登录" })
   } catch (error) {

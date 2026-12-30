@@ -8,9 +8,7 @@ import {
 } from "@/lib/auth-actions"
 import CodeInput from "@/components/auth/CodeInput"
 import SendCodeButton from "@/components/auth/SendCodeButton"
-
-/** 与服务端 PasswordSchema 保持一致，仅用于少一次往返 */
-const PASSWORD_MIN = 6
+import { isPasswordStrong, PASSWORD_HINT, PASSWORD_MIN } from "@/lib/password-policy"
 
 type Mode = "code" | "legacy"
 
@@ -69,6 +67,10 @@ export default function PasswordForm({
 
     if (newPassword.length < PASSWORD_MIN) {
       setError(`新密码至少 ${PASSWORD_MIN} 位`)
+      return
+    }
+    if (!isPasswordStrong(newPassword)) {
+      setError("新密码需同时包含字母和数字")
       return
     }
     if (newPassword !== confirmPassword) {
@@ -233,7 +235,7 @@ export default function PasswordForm({
             required
             minLength={PASSWORD_MIN}
             className={inputClass}
-            placeholder={`至少 ${PASSWORD_MIN} 位`}
+            placeholder={PASSWORD_HINT}
           />
         </div>
 

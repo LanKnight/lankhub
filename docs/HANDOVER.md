@@ -205,3 +205,31 @@ src/app/api/museum/content/route.ts   GET 清单，进程内缓存 60s
 - 覆盖 title / summary / content / cover；默认**保留原 slug、原合集、原发布状态、原置顶**
 - `--new-slug` 才按新标题换地址；`--collection <名称>` 才改合集；`--draft` 才转草稿
 - 更新成功后旧图会按上面的规则自动回收；目录里没有 cover.* 时保留原封面
+
+---
+
+## 10. 安全加固（2026-12-30）
+
+依据站长的安全评估，做了一轮认证、限流、上传与依赖加固（原评估文档已按站长要求删除）：
+
+- **Next.js 16.4.3 → 16.5.3**（含 16.4.5 / 16.5.2 的安全补丁；React 保持 19.2.4，sharp 0.35.5 已达标）。
+  以后升依赖：先看 Next 安全版本，再本机构建 + `npm run deploy`。
+- **verify-email 不再跳过验证码**：无论账号是否存在/已验证，统一先走 `verifyCode("register")`；
+  失败一律 `400 验证码错误或已失效`；只有码真的对才写 `emailVerifiedAt`。
+  （旧实现：已认证邮箱传错码直接 `ok:true`；不存在邮箱返回 404 —— 可枚举。）
+  注册时「该邮箱已注册」的明确提示**保留**（体验优先，这是站长的决定；verify-email 已统一）。
+- **send-code 限流**：IP 10 次/10 分钟（内存）+ 每邮箱 5 次/小时（落库，`quota-email-hourly`）
+  + 原 60s 冷却 / 每邮箱 10 次/天 / 每 IP 30 次/天 / 全站配额；429 带 `Retry-After` 头。
+- **登录时序**：`auth.ts` 里账号不存在时也会对固定 `DUMMY_PASSWORD_HASH`（bcrypt cost 10）
+  做一次 compare，避免用响应耗时枚举账号。
+- **口令策略**：`src/lib/password-policy.ts`（前后端共用）—— 至少 10 位，且同时含字母与数字；
+  只影响注册/改密/重置，旧密码登录不受影响。
+- **上传**：`/api/upload` 在 magic bytes 之后再用 sharp 读真实宽高，拒绝单边 >12000px 或
+  总像素 >5000 万的解压炸弹 / 解不开的图片。
+- **robots**：不再 `Disallow /admin/ /api/`（等于点名），改由 `next.config.ts` 给
+  `/admin/*`、`/api/*` 下发 `X-Robots-Tag: noindex, nofollow`。
+- **图片优化**：`images.localPatterns` 只允许 `/api/images/**` 与历史 `/images/uploads/**`；
+  禁 SVG、`contentDispositionType: "attachment"`、`maximumRedirects: 0`。
+- 已核查无需改：Mermaid 已是 `securityLevel:'strict'` + 自写 SVG 消毒；音乐接口没有用户可控 URL
+  入站（无 SSRF 面）；`/api/admin/*` 鉴权与验证码原子消费原本就正确；歌单公开是设计。
+- 未做（待以后）：全站 CSP nonce 化、审计日志/告警、CI 依赖扫描、自助注销、主机层加固。
