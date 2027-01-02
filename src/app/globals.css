@@ -2118,3 +2118,34 @@ html {
     display: none !important;
   }
 }
+
+/* -- 数学公式（KaTeX，2027-01-02 新增）-- */
+/*
+ * 前台：tiptap-render 输出的 .math-inline / .math-block。
+ * 块级公式可能比正文宽（矩阵、长推导），允许横向滚动而不是把页面撑破。
+ */
+.math-block {
+  margin: 1.15em 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 0;
+}
+.math-block .katex-display {
+  margin: 0;
+}
+.math-inline .katex {
+  font-size: 1.02em;
+}
+.math-block-fallback {
+  overflow-x: auto;
+}
+
+/* 后台编辑器：Mathematics 扩展的 node view */
+.ProseMirror .tiptap-mathematics-render[data-type="block-math"] {
+  margin: 0.75em 0;
+  overflow-x: auto;
+}
+.ProseMirror .tiptap-mathematics-render--editable {
+  cursor: default;
+}

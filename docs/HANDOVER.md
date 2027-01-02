@@ -233,3 +233,20 @@ src/app/api/museum/content/route.ts   GET 清单，进程内缓存 60s
 - 已核查无需改：Mermaid 已是 `securityLevel:'strict'` + 自写 SVG 消毒；音乐接口没有用户可控 URL
   入站（无 SSRF 面）；`/api/admin/*` 鉴权与验证码原子消费原本就正确；歌单公开是设计。
 - 未做（待以后）：全站 CSP nonce 化、审计日志/告警、CI 依赖扫描、自助注销、主机层加固。
+
+---
+
+## 11. 数学公式与 SVG 笔记插图（2027-01-02）
+
+给「期末复习」的机器人架构两篇笔记（含大量 LaTeX）加的支持：
+
+- **KaTeX 数学公式**：依赖 `@tiptap/extension-mathematics@3.32.2` + `katex@0.18.11`
+  - 发布脚本：MarkdownManager 加 `Mathematics` 扩展 → `$...$` 解析成 `inlineMath`、`$$...$$` 解析成 `blockMath` 节点（存进 TipTap JSON）
+  - 前台：`src/lib/tiptap-render.tsx` 增加这两个节点 → `katex.renderToString`（`throwOnError:false` + 兜底原文）；
+    `ArticleContent.tsx` import `katex/dist/katex.min.css`；`globals.css` 里 `.math-block` 允许横向滚动（宽公式）
+  - 后台编辑器：`RichTextEditor.tsx` 也注册 `Mathematics`（否则打开/保存文章会把公式节点丢掉），同样 import katex css；
+    `markdown-paste.ts` 的 `docToMarkdownSource` 支持 math 节点（选中含公式的段落点「整理」不丢公式）
+  - 排查：`$...$` 被解析的前提是 CommonMark 的加粗规则之外单独有 math tokenizer —— 笔记里 $ 都是成对的，解析后 0 残留、KaTeX 0 错误
+- **SVG 笔记插图**：`/api/upload` 只收 JPG/PNG/GIF/WebP，`scripts/publish-article.mjs` 的 `compressImage` 对 `.svg` 走
+  `sharp(svg, { density: 288 })`（4×）→ 缩到 maxEdge(1600) → WebP；中文标注/箭头正常
+- 构建注意：`next/font/google` 需要直连 fonts.googleapis.com；本机代理可能不通 → 构建/部署时清掉 `HTTP_PROXY/HTTPS_PROXY`（npm 安装仍可走 .npmrc 的 proxy）

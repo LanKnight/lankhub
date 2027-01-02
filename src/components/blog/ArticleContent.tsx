@@ -1,4 +1,5 @@
 import { renderTiptapDocument } from "@/lib/tiptap-render"
+import "katex/dist/katex.min.css"
 
 interface ArticleContentProps {
   content: string // TipTap JSON string

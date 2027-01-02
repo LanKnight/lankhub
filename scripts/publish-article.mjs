@@ -25,6 +25,7 @@ import { parseArgs } from "node:util"
 import ImageExtension from "@tiptap/extension-image"
 import { TableKit } from "@tiptap/extension-table"
 import { MarkdownManager } from "@tiptap/markdown"
+import { Mathematics } from "@tiptap/extension-mathematics"
 import StarterKit from "@tiptap/starter-kit"
 import { encode } from "next-auth/jwt"
 import sharp from "sharp"
@@ -202,7 +203,8 @@ function parseArticle(file) {
 }
 
 const manager = new MarkdownManager({
-  extensions: [StarterKit, ImageExtension, TableKit],
+  // Mathematics（2027-01-02 新增）：把 $...$ / $$...$$ 解析成 inlineMath / blockMath 节点，前台用 KaTeX 渲染
+  extensions: [StarterKit, ImageExtension, TableKit, Mathematics],
 })
 
 /** 发布请求的认证头：优先发布令牌，其次本地伪造的站长会话 */
@@ -215,15 +217,25 @@ async function authHeaders() {
 
 async function compressImage(file, preset) {
   const { maxEdge, quality, targetBytes } = preset
+  /*
+   * SVG 笔记插图（2027-01-02 新增）：
+   * - 站点上传只收 JPG/PNG/GIF/WebP（magic bytes 校验），SVG 必须栅格化；
+   * - 直接 sharp(file) 对 SVG 只会按默认 72dpi 出原尺寸（几百 px），糊；
+   * - 用 density:288（4×）先放大再缩到 maxEdge，线条/中文标注都清晰。
+   */
+  const isSvg = /\.svg$/i.test(file)
 
   const encode = async (tolerant) => {
     let edge = maxEdge
     let q = quality
     let last = null
     for (let attempt = 0; attempt < 6; attempt += 1) {
-      const { data, info } = await sharp(file, tolerant ? { failOn: "none" } : undefined)
+      const { data, info } = await sharp(
+        file,
+        isSvg ? { density: 288 } : tolerant ? { failOn: "none" } : undefined
+      )
         .rotate()
-        .resize({ width: edge, height: edge, fit: "inside", withoutEnlargement: true })
+        .resize({ width: edge, height: edge, fit: "inside", withoutEnlargement: !isSvg })
         // sharp 的 quality 是 1–100 的整数（站点那边 canvas 用的是 0–1）
         .webp({ quality: Math.round(q * 100) })
         .toBuffer({ resolveWithObject: true })

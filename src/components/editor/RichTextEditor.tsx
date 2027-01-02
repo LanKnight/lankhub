@@ -6,8 +6,10 @@ import ImageExtension from "@tiptap/extension-image"
 import Placeholder from "@tiptap/extension-placeholder"
 import { Markdown } from "@tiptap/markdown"
 import { TableKit } from "@tiptap/extension-table"
+import { Mathematics } from "@tiptap/extension-mathematics"
 import CodeBlockWithTools from "./CodeBlockExtension"
 import EditorToolbar from "./EditorToolbar"
+import "katex/dist/katex.min.css"
 import {
   docToMarkdownSource,
   isPlainTextDocument,
@@ -237,6 +239,14 @@ export default function RichTextEditor({
        * 所以前台渲染链路完全没变。
        */
       Markdown,
+      /*
+       * 数学公式（2027-01-02 新增）：$...$ 行内、$$...$$ 独立公式块。
+       * 不加这个扩展的话，打开含 math 节点的文章时编辑器不认识这些节点，
+       * 保存会把公式丢掉；粘贴 Markdown 时的 $...$ 也不会被解析。
+       */
+      Mathematics.configure({
+        katexOptions: { throwOnError: false, strict: "ignore" },
+      }),
       ImageExtension,
       Placeholder.configure({
         placeholder: "开始写作...",

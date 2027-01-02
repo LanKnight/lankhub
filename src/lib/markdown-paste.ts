@@ -295,12 +295,25 @@ export function docToMarkdownSource(nodes: MarkdownNode[]): string {
       blocks.push(node.text ?? "")
       continue
     }
+    /*
+     * 数学公式（2027-01-02 新增）：不处理的话，选中含公式的段落点「整理」
+     * 会把公式节点整个丢掉（docToMarkdownSource 只认 text / hardBreak）。
+     */
+    if (node.type === "blockMath") {
+      const latex = typeof node.attrs?.latex === "string" ? node.attrs.latex : ""
+      blocks.push(`$$\n${latex}\n$$`)
+      continue
+    }
     if (node.type !== "paragraph") continue
 
     let line = ""
     for (const child of node.content ?? []) {
       if (child.type === "text") line += child.text ?? ""
       else if (child.type === "hardBreak") line += "\n"
+      else if (child.type === "inlineMath") {
+        const latex = typeof child.attrs?.latex === "string" ? child.attrs.latex : ""
+        line += `$${latex}$`
+      }
     }
     blocks.push(line)
   }

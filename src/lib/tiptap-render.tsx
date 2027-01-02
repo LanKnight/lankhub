@@ -7,6 +7,7 @@ import { hastToReact } from "./hast-to-react"
 import { lowlight } from "./highlight"
 import { isMermaidLanguage } from "./mermaid"
 import { isSafeUrl } from "./utils"
+import katex from "katex"
 
 /** TipTap 文档里实际会出现的节点 / 标记结构 */
 interface TipTapMark {
@@ -146,6 +147,16 @@ function renderNode(node: TipTapNode, key: number): ReactNode {
       return renderTableCell(node, key, false)
     case "image":
       return renderImage(node, key)
+    /*
+     * 数学公式（@tiptap/extension-mathematics 解析出的节点）：
+     *   inlineMath → 段落里的 $...$；blockMath → 独立成块的 $$...$$
+     * 用 KaTeX 在服务端渲染成 HTML；公式是作者内容（与 Mermaid 同级信任），
+     * katex 默认 trust:false，不会输出任意 HTML/链接。
+     */
+    case "inlineMath":
+      return renderInlineMath(node, key)
+    case "blockMath":
+      return renderBlockMath(node, key)
     case "horizontalRule":
       return <hr key={key} />
     case "hardBreak":
@@ -369,6 +380,47 @@ function highlightCode(code: string, language: string): ReactNode {
     // 语法定义存在但解析失败：降级成纯文本，不影响正文其余部分
     return code
   }
+}
+
+function readLatex(node: TipTapNode): string {
+  return typeof node.attrs?.latex === "string" ? node.attrs.latex : ""
+}
+
+function renderInlineMath(node: TipTapNode, key: number): ReactNode {
+  const latex = readLatex(node)
+  if (!latex) return null
+  let html: string
+  try {
+    html = katex.renderToString(latex, {
+      displayMode: false,
+      throwOnError: false,
+      strict: "ignore",
+    })
+  } catch {
+    // 兜底：KaTeX 意外抛错时显示原始 LaTeX，而不是让整篇文章崩掉
+    return <code key={key}>{latex}</code>
+  }
+  return <span key={key} className="math-inline" dangerouslySetInnerHTML={{ __html: html }} />
+}
+
+function renderBlockMath(node: TipTapNode, key: number): ReactNode {
+  const latex = readLatex(node)
+  if (!latex) return null
+  let html: string
+  try {
+    html = katex.renderToString(latex, {
+      displayMode: true,
+      throwOnError: false,
+      strict: "ignore",
+    })
+  } catch {
+    return (
+      <pre key={key} className="math-block-fallback">
+        <code>{latex}</code>
+      </pre>
+    )
+  }
+  return <div key={key} className="math-block" dangerouslySetInnerHTML={{ __html: html }} />
 }
 
 /** 未知节点：只渲染子节点，保证不崩溃、也不丢内容 */
